@@ -1,4 +1,4 @@
-# Intranet Automation Framework
+# *** Intranet Automation Framework ***
 
 Enterprise **Playwright + TypeScript** automation framework for the Syncfusion
 Intranet web application (Dev, Staging, and Live sites).
