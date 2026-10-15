@@ -1,0 +1,104 @@
+================================================================================
+BOLDDESK BUG TICKET - READY TO CREATE
+================================================================================
+
+TICKET CONFIGURATION:
+---------------------
+Brand: Syncfusion Software
+Requester: tester@gmail.com
+Assignee: Auto Assign
+Subject: Intranet Bug Ticket
+Category: Bug
+Priority: Normal
+Watchers: lead@gmail.com
+Environment: Development
+Platform: Website
+
+================================================================================
+DESCRIPTION:
+================================================================================
+
+Module: Sales Reps Assignment Role
+
+Feature: Agent Count Validation
+
+Test Case: Verify Agent Count
+
+Issue Summary:
+The Agent Count displayed in the Sales Reps Assignment Role module does 
+not match the number of associated users. The test expected 15 agents but 
+only 12 were displayed, indicating a discrepancy in the count calculation 
+logic.
+
+Failure Details:
+Expected 15 but found 12
+
+Expected Result:
+Agent Count should match associated users
+
+Actual Result:
+Displayed count is incorrect (showing 12 instead of expected 15)
+
+Impact:
+This issue affects the accuracy of agent count reporting in the Sales Reps 
+Assignment Role module. Users relying on this count for management decisions, 
+role assignments, or reporting will receive incorrect information. The 
+discrepancy of 3 agents (20% undercount) could lead to:
+- Misallocation of resources
+- Incorrect audit reports
+- Potential security concerns if agent assignments are not accurately tracked
+
+Additional Information:
+- Test Status: Failed
+- Execution Environment: Development
+- Platform: Website
+- Module Affected: Sales Reps Assignment Role
+- Feature Affected: Agent Count Validation
+- Error Type: Assertion Failure - Count Mismatch
+- Expected Value: 15
+- Actual Value: 12
+- Discrepancy: 3 agents missing from count
+
+================================================================================
+REPLICATION PROCEDURE:
+================================================================================
+
+1. Open the application (Intranet portal).
+2. Navigate to the Sales Reps Assignment Role module.
+3. Access the Agent Count section/page.
+4. Observe the displayed Agent Count value.
+5. Compare the displayed count with the actual associated users in the system.
+6. Verify that the count matches the expected number (15).
+7. Observe the discrepancy where the displayed count shows 12 instead of 15.
+
+================================================================================
+ATTACHMENTS TO INCLUDE:
+================================================================================
+
+- [ ] Failure Screenshot
+- [ ] Execution Video
+- [ ] Trace File
+- [ ] Error Logs
+
+================================================================================
+DUPLICATE CHECK:
+================================================================================
+
+Before creating this ticket, search BoldDesk for:
+- Existing tickets with test case name: "Verify Agent Count"
+- Similar failure messages: "Expected 15 but found 12"
+- Module: "Sales Reps Assignment Role"
+
+If duplicate exists:
+- Add a comment with the latest failure information
+- Do not create a duplicate ticket
+
+If no duplicate exists:
+- Proceed to create new bug ticket with the information above
+
+================================================================================
+SUBMISSION URL:
+================================================================================
+https://dev-internalsupport.bolddesk.com/create
+
+================================================================================

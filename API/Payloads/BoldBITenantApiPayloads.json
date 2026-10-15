@@ -1,0 +1,15 @@
+{
+  "BoldBI": {
+    "TenantList": {
+      "validateTenantStatusChanges": {
+        "method": "GET",
+        "endpoint": "/api/bold-bi/tenant",
+        "expectedStatus": 200,
+        "schema": {
+          "tenantId": "string",
+          "status": "string"
+        }
+      }
+    }
+  }
+}

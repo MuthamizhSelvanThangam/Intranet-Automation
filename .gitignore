@@ -1,0 +1,169 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# =============================================================================
+# Intranet Automation — .gitignore
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# Dependencies
+# ---------------------------------------------------------------------------
+node_modules/
+
+# ---------------------------------------------------------------------------
+# Generated Reports (output only — never commit)
+# ---------------------------------------------------------------------------
+Reports/GeneratedReports/HTML/*
+Reports/GeneratedReports/HTML/
+Reports/GeneratedReports/Excel/*
+Reports/GeneratedReports/Excel/
+
+# Legacy report output locations (kept as safety net if anything still writes here)
+html-report/
+playwright-report/
+blob-report/
+test-results/
+
+# ---------------------------------------------------------------------------
+# Screenshots / Videos / Traces / Downloads (runtime artifacts)
+# ---------------------------------------------------------------------------
+Downloads/Screenshots/*
+Downloads/Videos/*
+Downloads/Traces/*
+Downloads/Pdfs/*
+Downloads/ExcelFiles/*
+Downloads/Documents/*
+Downloads/Logs/*
+Downloads/ExportedFiles/*
+Downloads/TemporaryDownloads/*
+Downloads/TemporaryDownloads/PlaywrightOutput/*
+
+# Playwright internal caches / auth
+.playwright/
+.playwright/.cache/
+.playwright/.auth/
+
+# ---------------------------------------------------------------------------
+# Logs
+# ---------------------------------------------------------------------------
+Logs/*
+!Logs/README.md
+
+# ---------------------------------------------------------------------------
+# Temporary / scratch files
+# ---------------------------------------------------------------------------
+*.tmp
+*.temp
+*.log
+*.bak
+*.swp
+*.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ---------------------------------------------------------------------------
+# Secrets (never commit real credentials)
+# ---------------------------------------------------------------------------
+Config/Secrets/Secrets.env
+Config/Secrets/*.env
+!Config/Secrets/Secrets.example.env
+!Config/Secrets/README.md
+.env
+.env.*
+!.env.example
+
+# ---------------------------------------------------------------------------
+# Build artifacts / compiled output
+# ---------------------------------------------------------------------------
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# ---------------------------------------------------------------------------
+# Editor / IDE local state
+# ---------------------------------------------------------------------------
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# ---------------------------------------------------------------------------
+# OS-level junk
+# ---------------------------------------------------------------------------
+$RECYCLE.BIN/
+*.lnk
+
+# ---------------------------------------------------------------------------
+# Archive (optional: uncomment to stop tracking archived history)
+# ---------------------------------------------------------------------------
+# Archive/**

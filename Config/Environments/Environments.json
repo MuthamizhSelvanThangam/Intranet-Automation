@@ -1,0 +1,12 @@
+{
+  "Dev": {
+    "IntranetWeb": "https://dev-intranetweb.syncfusion.com",
+    "StagingIntranet": "https://stagingintranet.syncfusion.com"
+  },
+  "Staging": {
+    "IntranetWeb": "https://stagingintranet.syncfusion.com"
+  },
+  "Production": {
+    "IntranetWeb": "https://intranetweb.syncfusion.com"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "brand": "Syncfusion Software",
+  "requester": "muthamizhselvan.thangam@syncfusion.com",
+  "assignee": "Auto Assign",
+  "subject": "Intranet Bug Ticket",
+  "category": "Bug",
+  "priority": "Normal",
+  "watchers": ["janardhanan.arumugam@syncfusion.com"],
+  "environment": "Development",
+  "platform": "Website",
+  "testCaseName": "Verify Agent Count",
+  "module": "Sales Reps Assignment Role",
+  "feature": "Agent Count Validation",
+  "status": "Failed",
+  "description": {
+    "module": "Sales Reps Assignment Role",
+    "feature": "Agent Count Validation",
+    "testCase": "Verify Agent Count",
+    "issueSummary": "The Agent Count displayed in the Sales Reps Assignment Role module does not match the number of associated users. The test expected 15 agents but only 12 were displayed, indicating a discrepancy in the count calculation logic.",
+    "failureDetails": "Expected 15 but found 12",
+    "expectedResult": "Agent Count should match associated users",
+    "actualResult": "Displayed count is incorrect (showing 12 instead of expected 15)",
+    "impact": "This issue affects the accuracy of agent count reporting in the Sales Reps Assignment Role module. Users relying on this count for management decisions, role assignments, or reporting will receive incorrect information. The discrepancy of 3 agents (20% undercount) could lead to misallocation of resources, incorrect audit reports, and potential security concerns if agent assignments are not accurately tracked.",
+    "additionalInformation": {
+      "testStatus": "Failed",
+      "executionEnvironment": "Development",
+      "platform": "Website",
+      "moduleAffected": "Sales Reps Assignment Role",
+      "featureAffected": "Agent Count Validation",
+      "errorType": "Assertion Failure - Count Mismatch",
+      "expectedValue": "15",
+      "actualValue": "12",
+      "discrepancy": "3 agents missing from count"
+    }
+  },
+  "replicationProcedure": [
+    "1. Open the application (Intranet portal).",
+    "2. Navigate to the Sales Reps Assignment Role module.",
+    "3. Access the Agent Count section/page.",
+    "4. Observe the displayed Agent Count value.",
+    "5. Compare the displayed count with the actual associated users in the system.",
+    "6. Verify that the count matches the expected number (15).",
+    "7. Observe the discrepancy where the displayed count shows 12 instead of 15."
+  ],
+  "attachments": [
+    {
+      "type": "Screenshot",
+      "description": "Screenshot showing the incorrect agent count display"
+    },
+    {
+      "type": "Video",
+      "description": "Execution video capturing the test failure"
+    },
+    {
+      "type": "Trace File",
+      "description": "Playwright trace file for debugging"
+    },
+    {
+      "type": "Error Logs",
+      "description": "Assertion error logs and stack trace"
+    }
+  ],
+  "metadata": {
+    "createdBy": "AutoTicketCreation Agent",
+    "creationDate": "2026-10-09",
+    "source": "Automated Test Failure Report",
+    "testType": "Regression",
+    "severity": "Medium",
+    "duplicateCheck": "Required - Search for existing tickets with similar 'Verify Agent Count' failures"
+  }
+}
