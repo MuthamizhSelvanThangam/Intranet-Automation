@@ -25,6 +25,6 @@ export async function defaultBrowser() {
   const thisPageFilter = new ThisPageFilter(page);
   const thisPageTab = new ThisPageTab(page);
   const thisPageLocators = new ThisPageLocators(page);
-  const thisPageFunctions = new ThisPageFunctions(page, thisPageFilter, paginationLocators, thisPageLocators, thisPageTab, gridLocators);
+  const thisPageFunctions = new ThisPageFunctions(page, thisPageFilter, paginationLocators, thisPageLocators, thisPageTab, gridLocators, functions);
   return {browser, page, Testtime, gridLocators,paginationFunctions, paginationLocators, filterLocators, functions, thisPageFilter, thisPageTab, thisPageLocators, thisPageFunctions};
 }

@@ -10,7 +10,7 @@ test.beforeAll(async () => {
 
     setup = await defaultBrowser();
     await setup.page.goto('https://dev-intranetweb.syncfusion.com/boldhub/bolddesk/tenants');
-    await setup.functions.waitUtilLoad();
+    await setup.thisPageFunctions.waitUtilLoad();
     await setup.page.waitForLoadState('networkidle').catch(() => { });
 
 });
@@ -86,7 +86,7 @@ test('TC_Verify_Plan_Dropdown_Filter_All_Tab', async ({ }) => {
 
             // Apply filter
             await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-            await setup.functions.waitUtilLoad();
+            await setup.thisPageFunctions.waitUtilLoad();
 
 
             // Get filtered data

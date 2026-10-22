@@ -24,6 +24,16 @@ export class ThisPageTab {
     readonly MarkedForDeletionCount: Locator;
     readonly OthersCount: Locator;
 
+    readonly TotalTileCount: Locator;
+    readonly ActivationPendingTileCount: Locator;
+    readonly ActiveTrialTileCount: Locator;
+    readonly PaidActiveTileCount: Locator;
+    readonly FreeActiveTileCount: Locator;
+    readonly TrialExpiredTileCount: Locator;
+    readonly CancelledTileCount: Locator;
+    readonly PaymentPendingTileCount: Locator;
+    readonly PaymentFailedTileCount: Locator;
+
 
 
     readonly AllTab: Locator;
@@ -32,8 +42,13 @@ export class ThisPageTab {
     readonly ExpiredTab: Locator;
     readonly SuspendedTab: Locator;
     readonly DeletedTab: Locator;
+    readonly ActivationPendingTab: Locator;
+    readonly ActiveTrialTab: Locator;
+    readonly CancelledTab: Locator;
+    readonly PaymentPendingFailedTab: Locator;
     readonly infoDialog: Locator;
     readonly tileInfobtn: Locator;
+    readonly infoIcon: Locator;
 
     constructor(public page: Page) {
 
@@ -60,14 +75,30 @@ export class ThisPageTab {
             this.OthersCount = page.locator('#others-count'),
 
 
+            this.TotalTileCount = page.locator('#total-count'),
+            this.ActivationPendingTileCount = page.locator('#activation-pending-count'),
+            this.ActiveTrialTileCount = page.locator('#active-trial-count'),
+            this.PaidActiveTileCount = page.locator('#paid-active-count'),
+            this.FreeActiveTileCount = page.locator('#free-active-count'),
+            this.TrialExpiredTileCount = page.locator('#trial-expired-count'),
+            this.CancelledTileCount = page.locator('#cancelled-count'),
+            this.PaymentPendingTileCount = page.locator('#payment-pending-count'),
+            this.PaymentFailedTileCount = page.locator('#payment-failed-count'),
+
+
             this.AllTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="All"]'),
             this.TrialTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Trial"]'),
             this.ActiveTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Active"]'),
             this.SuspendedTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Suspended"]'),
             this.ExpiredTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Expired"]'),
             this.DeletedTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Deleted"]'),
+            this.ActivationPendingTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Activation Pending"]'),
+            this.ActiveTrialTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Active Trial"]'),
+            this.CancelledTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Cancelled"]'),
+            this.PaymentPendingFailedTab = page.locator('//div[@role="tab"]//div[@class="e-tab-text" and text()="Payment Pending / Failed"]'),
 
             this.tileInfobtn = page.locator('//*[@id="main-section"]/div[3]/div/div/div/div/div[1]/div/span[2]/a'),
+            this.infoIcon = page.locator('//*[@id="main-section"]/div[3]/div/div/div/div/div[1]/div/span[2]/a'),
             this.infoDialog = page.locator('.popover-body')
     }
 
