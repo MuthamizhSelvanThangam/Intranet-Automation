@@ -34,6 +34,7 @@
   },
   "include": [
     "tests/**/*.ts",
+    "Common/**/*.ts",
     "Config/**/*.ts",
     "Utilities/**/*.ts",
     "TestData/**/*.ts",

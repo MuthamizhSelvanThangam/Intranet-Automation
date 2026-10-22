@@ -1,5 +1,6 @@
 // browserSetup.ts
 import { chromium, BrowserContext, Page, test , Browser } from '@playwright/test';
+import * as path from 'path';
 import tableGrid from '../helpers/table'
 import Pagination from '../helpers/pagination'
 import Filter from '../helpers/filter'
@@ -10,7 +11,7 @@ import  Functions from '../Utils/functions'
 
 
 export async function defaultBrowser() {
-  const browser = await chromium.launchPersistentContext('', { headless: false, channel: 'msedge', ignoreHTTPSErrors: true });
+  const browser = await chromium.launchPersistentContext(path.resolve('Downloads', 'TemporaryDownloads', 'BrowserProfile'), { headless: false, channel: 'msedge', ignoreHTTPSErrors: true });
   const page = await browser.newPage();
   const Testtime = test.setTimeout(900000);
   const table = new tableGrid(page);
