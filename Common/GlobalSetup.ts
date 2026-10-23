@@ -1,14 +1,15 @@
 import { chromium, FullConfig } from '@playwright/test';
+import * as path from 'path';
 
-import Functions from './CommonFunctions/commonFunctions';
+import { CommonFunctions } from './CommonFunctions/commonFunctions';
 
-import { FilterLocators } from './CommonLocators/filterLocators';
-import { PaginationLocators } from './CommonLocators/paginationLocators';
+import { CommonFilterLocators } from './CommonLocators/filterLocators';
+import { CommonPaginationLocators } from './CommonLocators/paginationLocators';
 import { GridLocators } from './CommonLocators/gridLocators';
 
 async function globalSetup(config: FullConfig) {
 
-    const browser = await chromium.launchPersistentContext('', {
+    const browser = await chromium.launchPersistentContext(path.resolve('Downloads', 'TemporaryDownloads', 'BrowserProfile'), {
         headless: false,
         channel: 'msedge',
         ignoreHTTPSErrors: true
@@ -24,12 +25,12 @@ async function globalSetup(config: FullConfig) {
     // );
 
     // Initialize Locators
-    const filter = new FilterLocators(page);
-    const pagination = new PaginationLocators(page);
+    const filter = new CommonFilterLocators(page);
+    const pagination = new CommonPaginationLocators(page);
     const grid = new GridLocators(page);
 
     // Initialize Functions
-    const functions = new Functions(page,filter,pagination,grid);
+    const functions = new CommonFunctions(page,filter,pagination,grid);
     // await functions.waitForProcessing();
     // console.log('Application launched successfully');
 

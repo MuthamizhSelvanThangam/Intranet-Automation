@@ -25,6 +25,11 @@ export interface ApiClient {
     delete(path: string): Promise<APIResponse>;
 }
 
+/** Resolve a relative path against the configured base URL. */
+function resolveUrl(baseURL: string, path: string): string {
+    return new URL(path, baseURL).toString();
+}
+
 /** Build a thin typed wrapper over a Playwright APIRequestContext. */
 export function createApiClient(
     request: APIRequestContext,
@@ -41,40 +46,35 @@ export function createApiClient(
     return {
         request,
         async get(path: string, params?: Record<string, string>) {
-            return request.get(path, {
-                baseURL: options.baseURL,
+            return request.get(resolveUrl(options.baseURL, path), {
                 headers,
                 params,
                 timeout: options.timeoutMs
             });
         },
         async post(path: string, body: unknown) {
-            return request.post(path, {
-                baseURL: options.baseURL,
+            return request.post(resolveUrl(options.baseURL, path), {
                 headers,
                 data: body,
                 timeout: options.timeoutMs
             });
         },
         async put(path: string, body: unknown) {
-            return request.put(path, {
-                baseURL: options.baseURL,
+            return request.put(resolveUrl(options.baseURL, path), {
                 headers,
                 data: body,
                 timeout: options.timeoutMs
             });
         },
         async patch(path: string, body: unknown) {
-            return request.patch(path, {
-                baseURL: options.baseURL,
+            return request.patch(resolveUrl(options.baseURL, path), {
                 headers,
                 data: body,
                 timeout: options.timeoutMs
             });
         },
         async delete(path: string) {
-            return request.delete(path, {
-                baseURL: options.baseURL,
+            return request.delete(resolveUrl(options.baseURL, path), {
                 headers,
                 timeout: options.timeoutMs
             });

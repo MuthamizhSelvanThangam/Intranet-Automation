@@ -14,7 +14,7 @@ import {
   ExecutionTrendPoint,
   Category,
   LogEntry
-} from './report-models';
+} from './ReportModels';
 
 export function normalizeStatus(s: string): TestStatus {
   const v = (s || '').toLowerCase();

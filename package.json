@@ -1,5 +1,5 @@
 {
-  "name": "boldbi_tenantslist",
+  "name": "intranet-automation",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
@@ -17,7 +17,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "Enterprise Playwright + TypeScript automation framework for the Syncfusion Intranet web application",
   "devDependencies": {
     "@playwright/test": "^1.58.2",
     "@types/mssql": "^12.3.0",
@@ -28,7 +28,6 @@
     "xlsx": "^0.18.5"
   },
   "dependencies": {
-    "mssql": "^12.5.5",
-    "save-dev": "^0.0.1-security"
+    "mssql": "^12.5.5"
   }
 }

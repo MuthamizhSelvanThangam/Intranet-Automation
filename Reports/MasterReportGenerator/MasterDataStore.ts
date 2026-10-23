@@ -91,6 +91,72 @@ export interface MasterStore {
   version: number;
   lastUpdatedAt: string;
   files: Record<string, StoredFile>;
+  linkValidation?: StoredLinkValidationSection;
+}
+
+// ---------------------------------------------------------------------------
+// LinkValidation dashboard types
+// ---------------------------------------------------------------------------
+
+export interface IncomingLinkValidationRow {
+  link: string;
+  statusCode: number | 'ERROR';
+  category: string;
+  linkType: string;
+  https: string;
+  broken: string;
+  pageType: string;
+  column: string;
+}
+
+export interface IncomingLinkValidationColumn {
+  name: string;
+  links: string[];
+  rows: IncomingLinkValidationRow[];
+}
+
+export interface IncomingLinkValidationReport {
+  page: string;
+  module: string;
+  generatedAt: string;
+  testCaseName: string;
+  durationMs: number;
+  columns: IncomingLinkValidationColumn[];
+}
+
+export interface StoredLinkValidationHistoryEntry {
+  status: TestStatus;
+  statusCode: number | 'ERROR';
+  category: string;
+  broken: string;
+  lastRunAt: string;
+  duration: number;
+}
+
+export interface StoredLinkValidationRow {
+  link: string;
+  column: string;
+  linkType: string;
+  pageType: string;
+  https: string;
+  statusCode: number | 'ERROR';
+  category: string;
+  broken: string;
+  status: TestStatus;
+  duration: number;
+  lastRunAt: string;
+  history: StoredLinkValidationHistoryEntry[];
+}
+
+export interface StoredLinkValidationSection {
+  filePath: string;
+  page: string;
+  module: string;
+  testCaseName: string;
+  generatedAt: string;
+  lastRunAt: string;
+  durationMs: number;
+  rows: Record<string, StoredLinkValidationRow>;
 }
 
 // ---------------------------------------------------------------------------
@@ -326,4 +392,149 @@ export function pruneMissingFiles(store: MasterStore): string[] {
 export function compactStore(_store: MasterStore): void {
   // The store is keyed by file path; emptiness is naturally reflected by an
   // empty `files` map.  Nothing to compact here.
+}
+
+// ---------------------------------------------------------------------------
+// LinkValidation merge / prune
+// ---------------------------------------------------------------------------
+
+/**
+ * Locate the canonical relative path of the LinkValidation spec (if any)
+ * under tests/.  Returns '' when no LinkValidation.spec.ts exists on disk.
+ */
+export function findLinkValidationSpecPath(): string {
+  const TESTS_ROOT = path.resolve(PROJECT_ROOT, 'tests');
+  if (!fs.existsSync(TESTS_ROOT)) return '';
+
+  const results: string[] = [];
+  const skip = /[\\/](node_modules|Downloads|Archive|\.git|\.vscode)[\\/]/i;
+  const walk = (dir: string): void => {
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (results.length >= 5000) return; // safety cap
+      const abs = path.join(dir, entry.name);
+      const rel = path.relative(PROJECT_ROOT, abs).replace(/\\/g, '/');
+      if (skip.test(rel)) continue;
+      if (entry.isDirectory()) {
+        walk(abs);
+      } else if (/^LinkValidation\.spec\.(ts|js|tsx)$/i.test(entry.name)) {
+        results.push(rel);
+      }
+    }
+  };
+  walk(TESTS_ROOT);
+
+  const found = results.sort()[0];
+  return found || '';
+}
+
+/**
+ * Merge a fresh LinkValidation payload into the store.
+ *
+ * Rules:
+ *   - `incoming === null` means the LinkValidation spec did not run this
+ *     turn: only the tracked `filePath` is refreshed, rows/history untouched.
+ *   - With a payload, the section's rows are REPLACED with the incoming set
+ *     (renamed/removed links reflect accurately), and each link's previous
+ *     state is APPENDED to its `history` for trend tracking.
+ */
+export function mergeLinkValidation(
+  store: MasterStore,
+  specFilePath: string,
+  incoming: IncomingLinkValidationReport | null
+): MasterStore {
+  if (!specFilePath) return store;
+
+  if (!incoming) {
+    // No run this turn — keep every historical row untouched.
+    if (store.linkValidation) {
+      store.linkValidation.filePath = specFilePath;
+    }
+    return store;
+  }
+
+  const now = new Date().toISOString();
+  const previous = store.linkValidation;
+  const rows: Record<string, StoredLinkValidationRow> = {};
+
+  const incomingRows: IncomingLinkValidationRow[] = [];
+  for (const column of incoming.columns || []) {
+    for (const row of column.rows || []) incomingRows.push(row);
+  }
+
+  const rowCount = incomingRows.length || 1;
+  const perRowDuration = Math.round((incoming.durationMs || 0) / rowCount);
+
+  for (const row of incomingRows) {
+    const isBroken = row.statusCode === 'ERROR' || row.broken === 'Yes';
+    const status: TestStatus = isBroken ? 'Failed' : 'Pass';
+    const history: StoredLinkValidationHistoryEntry[] = [];
+
+    // Carry over prior history entries for the same link, then append this run.
+    const prior = previous?.rows[row.link];
+    if (prior) {
+      for (const entry of prior.history || []) history.push(entry);
+    }
+    history.push({
+      status,
+      statusCode: row.statusCode,
+      category: row.category,
+      broken: row.broken,
+      lastRunAt: now,
+      duration: perRowDuration
+    });
+
+    rows[row.link] = {
+      link: row.link,
+      column: row.column,
+      linkType: row.linkType,
+      pageType: row.pageType,
+      https: row.https,
+      statusCode: row.statusCode,
+      category: row.category,
+      broken: row.broken,
+      status,
+      duration: perRowDuration,
+      lastRunAt: now,
+      history
+    };
+  }
+
+  store.linkValidation = {
+    filePath: specFilePath,
+    page: incoming.page,
+    module: incoming.module,
+    testCaseName: incoming.testCaseName,
+    generatedAt: incoming.generatedAt,
+    lastRunAt: now,
+    durationMs: incoming.durationMs || 0,
+    rows
+  };
+
+  return store;
+}
+
+/**
+ * Remove the linkValidation section ONLY when its spec file no longer
+ * exists on disk.  An empty `specFilePath` is an explicit no-op (the
+ * reporter calls it with '' when the spec was never found).
+ *
+ * Returns the number of removed rows (for logging).
+ */
+export function pruneLinkValidation(store: MasterStore, specFilePath: string): number {
+  const section = store.linkValidation;
+  if (!section) return 0;
+  if (!specFilePath) return 0; // no-op: never prune on an unknown path
+
+  const abs = path.resolve(PROJECT_ROOT, specFilePath);
+  if (fs.existsSync(abs)) return 0; // spec still on disk — keep history
+
+  const removed = Object.keys(section.rows || {}).length;
+  delete store.linkValidation;
+  return removed;
 }

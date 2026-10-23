@@ -10,7 +10,6 @@
     "types": ["node", "@playwright/test"],
     "noImplicitAny": true,
     "baseUrl": ".",
-    "ignoreDeprecations": "6.0",
     "paths": {
       "@config/*": ["Config/*"],
       "@utilities/*": ["Utilities/*"],
@@ -35,6 +34,7 @@
   },
   "include": [
     "tests/**/*.ts",
+    "Common/**/*.ts",
     "Config/**/*.ts",
     "Utilities/**/*.ts",
     "TestData/**/*.ts",
