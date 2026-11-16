@@ -10,6 +10,12 @@ thousands of test cases without reorganization.
 
 ---
 
+> **New here?** Read the step-by-step [Framework Guide](docs/FRAMEWORK_GUIDE.md) first.
+> It explains the page folder pattern, how to add a new page, how to run tests,
+> and the known limits (Edge only, shared browser profile, run with `--workers=1`).
+
+---
+
 ## *** Framework Overview ***
 
 | Capability | Implementation |

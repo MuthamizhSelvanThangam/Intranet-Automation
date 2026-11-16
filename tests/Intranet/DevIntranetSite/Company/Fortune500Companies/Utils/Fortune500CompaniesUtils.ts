@@ -5,6 +5,7 @@ import { GridLocators } from '../../../../../../Common/CommonLocators/gridLocato
 import { ThisPageFilter } from '../helpers/Filter';
 import { ThisPageLocators } from '../helpers/Other';
 import { Tab } from '../helpers/Tab';
+import { PageActions } from '../../../../../../Common/PageActions';
 
 /**
  * Fortune500CompaniesUtils.ts
@@ -25,17 +26,18 @@ import { Tab } from '../helpers/Tab';
  *   selectKCFortuneCompanyFilter(option)  - More Filters, single-select
  */
 
-export class Fortune500CompaniesUtils {
+export class Fortune500CompaniesUtils extends PageActions {
 
     constructor(
-        private page: Page,
+        page: Page,
         private filter: ThisPageFilter,
         private pagination: CommonPaginationLocators,
         private locators: ThisPageLocators,
         private tab: Tab,
         private grid: GridLocators,
         private common: CommonFunctions,
-    ) { }
+    ) {
+        super(page, pagination.FirstPageBtn); }
 
     // ------------------------------------------------------------------
     // GRID DATA (single page — Fortune 500 has NO pagination)

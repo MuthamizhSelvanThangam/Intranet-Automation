@@ -1,8 +1,11 @@
+import { SiteUrls } from '../../../../../../Config/SiteUrls';
+
 export const site = {
-    StagingSite: 'https://stagingintranet.syncfusion.com',
-    DevSite: 'https://dev-intranetweb.syncfusion.com',
-    IntranetWeb: 'https://intranetweb.syncfusion.com',
-    Intranet: 'https://intranet.syncfusion.com',
+    // Base URLs come from Config/SiteUrls.ts (single source of truth)
+    StagingSite: SiteUrls.StagingSite,
+    DevSite: SiteUrls.DevSite,
+    IntranetWeb: SiteUrls.IntranetWeb,
+    Intranet: SiteUrls.Intranet,
     Dev_CustomerList_TenantList: 'https://intranetweb.syncfusion.com/customers',
    
     

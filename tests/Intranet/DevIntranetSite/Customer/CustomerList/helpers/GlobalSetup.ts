@@ -1,29 +1,32 @@
-// browserSetup.ts
-import { chromium, BrowserContext, Page, test , Browser } from '@playwright/test';
-import * as path from 'path';
-import {GridLocators} from '../../../../../../Common/CommonLocators/gridLocators'
-import {CommonPaginationLocators} from '../../../../../../Common/CommonLocators/paginationLocators'
-import {CommonFunctions} from '../../../../../../Common/CommonFunctions/commonFunctions'
-import {CommonPaginationFunctions} from '../../../../../../Common/CommonFunctions/paginationFunctions'
-import {CommonFilterLocators} from '../../../../../../Common/CommonLocators/filterLocators'
+// GlobalSetup.ts
+// Shared browser + Common objects come from Common/PageFactory.ts.
+// This file only adds what is specific to the CustomerList page.
+//
+// NOTE - CustomerList uses its own key names (kept exactly as before so the
+// specs do not change):
+//   table                    = the shared GridLocators
+//   commonPaginationLocators = the shared CommonPaginationLocators
+//   commonPaginationFunctions= the shared CommonPaginationFunctions
+//   moreLocators             = the shared CommonFunctions
+//   functions                = THIS page's own Functions class
+import { createCommonPage } from '../../../../../../Common/PageFactory';
 import {ThisPageFilter} from '../helpers/Filter'
 import {Tab} from '../helpers/Tab'
 import  {Functions} from '../Utils/functions'
 
-
-
 export async function defaultBrowser() {
-  const browser = await chromium.launchPersistentContext(path.resolve('Downloads', 'TemporaryDownloads', 'BrowserProfile'), { headless: false, channel: 'msedge', ignoreHTTPSErrors: true });
-  const page = await browser.newPage();
-  const Testtime = test.setTimeout(900000);
-  const table = new GridLocators(page);
+  const common = await createCommonPage();
+  const { browser, page, Testtime } = common;
+
+  const table = common.gridLocators;
+  const commonPaginationLocators = common.paginationLocators;
+  const commonPaginationFunctions = common.paginationFunctions;
+  const moreLocators = common.functions;
+
   const thisPageFilter = new ThisPageFilter(page);
-  const filterLocators = new CommonFilterLocators(page);
   const tab = new Tab(page);
-  const commonPaginationLocators = new CommonPaginationLocators(page);
-  const commonPaginationFunctions = new CommonPaginationFunctions(page);
-  const moreLocators = new CommonFunctions(page, filterLocators, commonPaginationLocators, table);
   const functions = new Functions(page, thisPageFilter, commonPaginationLocators, moreLocators, tab, table);
+
   return {browser, page, Testtime, table, thisPageFilter, tab, commonPaginationLocators, moreLocators, functions, commonPaginationFunctions};
 }
 
