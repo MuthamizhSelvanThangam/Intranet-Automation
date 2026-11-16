@@ -9,7 +9,6 @@
     "resolveJsonModule": true,
     "types": ["node", "@playwright/test"],
     "noImplicitAny": true,
-    "ignoreDeprecations": "6.0",
     "baseUrl": ".",
     "paths": {
       "@config/*": ["Config/*"],
@@ -18,17 +17,7 @@
       "@api/*": ["API/*"],
       "@reports/*": ["Reports/*"],
 
-
-
   
-
-
-
-
-
-
-
-
 
       
     }
