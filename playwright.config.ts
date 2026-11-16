@@ -51,7 +51,9 @@ export default defineConfig({
 
   
   reporter: [
-    ['html', {outputFile: 'Reports/GeneratedReports/JsonReport/index.html'}],
+    // The html reporter only accepts `outputFolder` (not `outputFile`).
+    // `open: 'never'` stops it from launching a browser after the run.
+    ['html', { outputFolder: 'Reports/GeneratedReports/JsonReport/html', open: 'never' }],
     ['json', {outputFile: 'Reports/GeneratedReports/JsonReport/report.json'}],
     // [path.resolve(ROOT, 'Reports', 'ExcelReportGenerator', 'ExcelReporter.ts')],
     // [path.resolve(ROOT, 'Reports', 'MasterReportGenerator', 'MasterReporter.ts')]

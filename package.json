@@ -12,7 +12,9 @@
     "test:accounts": "cross-env MODULE=Accounts npx playwright test tests/Intranet --project=Edge",
     "report:migrate": "npx tsx Reports/MasterReportGenerator/MigrateToMaster.ts",
     "report:master": "npx tsx Reports/MasterReportGenerator/RegenerateMaster.ts",
-    "report:master:open": "start Reports/GeneratedReports/Master/index.html"
+    "report:master:open": "start Reports/GeneratedReports/Master/index.html",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:list": "playwright test --list --config=playwright.config.ts --project=Edge"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +26,7 @@
     "@types/node": "^25.9.5",
     "chart.js": "^4.4.0",
     "cross-env": "^7.0.3",
+    "tsx": "^4.19.0",
     "typescript": "^5.4.5",
     "xlsx": "^0.18.5"
   },

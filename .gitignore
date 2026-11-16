@@ -167,3 +167,7 @@ $RECYCLE.BIN/
 # Archive (optional: uncomment to stop tracking archived history)
 # ---------------------------------------------------------------------------
 # Archive/**
+
+# Playwright run output (rewritten on every run - never commit)
+Reports/GeneratedReports/JsonReport/*
+Reports/GeneratedReports/JsonReport/

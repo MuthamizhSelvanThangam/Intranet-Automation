@@ -1,0 +1,46 @@
+import { test, expect, BrowserContext, Page } from '@playwright/test';
+import { defaultBrowser } from '../helpers/GlobalSetup';
+import { site } from '../Utils/weblink';
+
+// Rename this file to  <Something>.spec.ts  (remove ".template") to activate it.
+
+let browser: BrowserContext;
+let page: Page;
+let setup: Awaited<ReturnType<typeof defaultBrowser>>;
+
+// Columns (1-based): 1 ...  2 ...  3 ...
+
+test.beforeAll(async () => {
+
+    setup = await defaultBrowser();
+    await setup.page.goto(site.Dev_PAGE_NAME);
+    await setup.page.locator('.body-section').first().waitFor({ state: 'visible' });
+    await setup.page.waitForLoadState('networkidle').catch(() => { });
+    await setup.page.waitForTimeout(5000);
+});
+
+
+test.afterEach(async () => {
+
+    // Every test starts from page 1
+    const isFirstPage = await setup.page.locator('.e-currentitem').first().getByText('1').isVisible().catch(() => false);
+    if (!isFirstPage) {
+        await setup.paginationFunctions.navigateToFirstPage();
+    }
+});
+
+
+test.afterAll(async () => {
+    await setup.page.close();
+    await setup.browser.close();
+});
+
+
+// Rule used in every test: collect the expected data FIRST, then act,
+// and print what was expected vs. found BEFORE the expect() line.
+test('TC_Verify_PAGE_NAME_Grid_Loads', async ({ }) => {
+
+    const rows = await setup.thisPageFunctions.getGridRowCount();
+    console.log(`PAGE_NAME rows on first page: ${rows}`);
+    expect(rows, 'Grid must show rows').toBeGreaterThan(0);
+});

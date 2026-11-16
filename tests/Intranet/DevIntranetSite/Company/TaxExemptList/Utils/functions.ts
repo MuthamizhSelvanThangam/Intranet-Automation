@@ -3,6 +3,7 @@ import { CommonFunctions } from '../../../../../../Common/CommonFunctions/common
 import { CommonPaginationLocators } from '../../../../../../Common/CommonLocators/paginationLocators';
 import { GridLocators } from '../../../../../../Common/CommonLocators/gridLocators';
 import { ThisPageLocators } from '../helpers/Other';
+import { PageActions } from '../../../../../../Common/PageActions';
 
 /**
  * functions.ts
@@ -23,15 +24,16 @@ import { ThisPageLocators } from '../helpers/Other';
  *   refreshAndSettle()       - click Refresh, wait for grid
  *   expectNoConsoleErrors()  - collector + assert helper
  */
-export class Functions {
+export class Functions extends PageActions {
 
     constructor(
-        private page: Page,
+        page: Page,
         private pagination: CommonPaginationLocators,
         private grid: GridLocators,
         private locators: ThisPageLocators,
         private common: CommonFunctions,
-    ) { }
+    ) {
+        super(page, pagination.FirstPageBtn); }
 
     // ------------------------------------------------------------------
     // GRID DATA — this page has pagination, so full dataset walks pages
