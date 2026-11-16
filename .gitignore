@@ -136,6 +136,7 @@ Config/Secrets/Secrets.env
 Config/Secrets/*.env
 !Config/Secrets/Secrets.example.env
 !Config/Secrets/README.md
+IntraBase/Config/Secrets.env
 .env
 .env.*
 !.env.example
