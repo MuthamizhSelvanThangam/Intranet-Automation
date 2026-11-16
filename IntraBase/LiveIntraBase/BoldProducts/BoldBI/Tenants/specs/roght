@@ -1,0 +1,226 @@
+// test('TC_Verify_Plan_Dropdown_Filter_All_Tab', async ({ }) => {
+
+
+//     test.setTimeout(2000000);
+
+//     const nthFilter = 2;
+//     const ColumnNo = 5;
+
+//     const allRecords: string[] = [];
+
+//     // Fetch full dataset
+//     await functions.dataContainsInColumn(ColumnNo, allRecords);
+
+//     // Clean data (remove bracket content)
+//     const cleanedRecords = allRecords.map(value => value.replace(/\s*\([^)]*\)/g, '').trim());
+
+//     await functions.navigateToFirstPage();
+
+//     // Fetch dropdown values
+//     const options = await functions.fetchFilterOptions(nthFilter);
+
+//     // Validate each dropdown option
+//     for (const option of options.slice(1)) {
+
+//         // Skip unwanted options
+//         if (
+//             option === 'Active' ||
+//             option === 'Archived'
+//         ) {
+//             continue;
+//         }
+
+//         await functions.navigateToFirstPage();
+
+//         // Normalize option
+//         const normalizedOption = option.replace(/\s*\([^)]*\)/g, '').trim();
+
+//         // Calculate expected count
+//         const expectedCount = cleanedRecords.filter(value => value === normalizedOption).length;
+
+//         // Apply filter
+//         await functions.applyDropdownFilter(nthFilter, option, false);
+
+//         // Get filtered data
+//         const filteredRecords: string[] = [];
+
+//         await functions.dataContainsInColumn(ColumnNo, filteredRecords);
+
+//         // Clean filtered data
+//         const cleanedFiltered = filteredRecords.map(value => value.replace(/\s*\([^)]*\)/g, '').trim());
+
+//         // Validate values
+//         cleanedFiltered.forEach(value => expect(value).toBe(normalizedOption));
+
+//         // Validate count
+//         expect(cleanedFiltered.length).toBe(expectedCount);
+//     }
+
+//     await functions.simpleReload();
+
+// });
+
+
+
+
+
+
+
+
+
+
+
+// test('TC_Verify_ProductType_Dropdown_Filter_All_Tab', async ({ }) => {
+
+//     const nthFilter = 0;
+//     const ColumnNo = 8;
+
+//     let allRecords: string[] = [];
+//     await functions.dataContainsInColumn(ColumnNo, allRecords);
+
+//     await functions.navigateToFirstPage();
+
+//     // Fetch dropdown values
+//     const options = await functions.fetchFilterOptions(nthFilter);
+
+//     let index = 1;
+
+//     // Validate each dropdown option
+//     while (index < options.length) {
+
+//         await functions.navigateToFirstPage();
+
+//         // Calculate expected count
+//         const expectedCount = allRecords.filter(x => x === options[index]).length;
+
+//         // Apply filter
+//         await functions.applyDropdownFilter(nthFilter, options[index]);
+
+//         // Get filtered data
+//         const filteredRecords: string[] = [];
+//         await functions.dataContainsInColumn(ColumnNo, filteredRecords);
+
+//         // Validate each row
+//         for (const value of filteredRecords) {
+
+//             if (value !== options[index]) {
+//                 console.log(
+//                     `Value mismatch: Expected "${options[index]}" but found "${value}"`
+//                 );
+//             }
+
+//             expect(value).toBe(options[index]);
+//         }
+
+//         // Validate count
+//         if (filteredRecords.length !== expectedCount) {
+//             console.log(
+//                 `Count mismatch: Expected ${expectedCount}, Actual ${filteredRecords.length}`
+//             );
+//         }
+
+//         expect(filteredRecords.length).toBe(expectedCount);
+
+//         index++;
+//     }
+
+//     await functions.fullReload();
+
+// });
+
+
+
+
+
+
+// test('TC_Verify_PaymentInterval_Dropdown_Filter_All_Tab', async ({ }) => {
+
+//     const nthFilter = 3;
+//     const ColumnNo = 5;
+
+//     const extractPaymentInterval = (value: string): string =>
+//         value.match(/\(([^)]+)\)/g)?.pop()?.replace(/[()]/g, '').trim() || value;
+
+//     const allRecords: string[] = [];
+
+//     // Get full dataset
+//     await functions.dataContainsInColumn(
+//         ColumnNo,
+//         allRecords
+//     );
+
+//     // Extract Payment Interval
+//     const extractedRecords = allRecords.map(
+//         (value: string) => extractPaymentInterval(value)
+//     );
+
+//     await functions.navigateToFirstPage();
+
+//     // Fetch dropdown options
+//     const options: string[] = (await functions.fetchFilterOptions(nthFilter))
+//         .slice(1);
+
+//     // Validate each dropdown option
+//     for (const currentOption of options) {
+
+//         await test.step(`Validate Payment Interval Filter : ${currentOption}`, async () => {
+
+//             await functions.navigateToFirstPage();
+
+//             // Calculate expected count
+//             const expectedCount = extractedRecords.filter(
+//                 (value: string) => value === currentOption
+//             ).length;
+
+//             // Apply filter
+//             await functions.applyDropdownFilter(
+//                 nthFilter,
+//                 currentOption,
+//             );
+
+//             // Fetch filtered data
+//             const filteredRecords: string[] = [];
+
+//             await functions.dataContainsInColumn(
+//                 ColumnNo,
+//                 filteredRecords
+//             );
+
+//             // Validate values
+//             for (const value of filteredRecords) {
+
+//                 const extractedValue = extractPaymentInterval(value);
+
+//                 if (extractedValue !== currentOption) {
+
+//                     console.log(
+//                         `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${extractedValue}"`
+//                     );
+//                 }
+
+//                 expect(extractedValue).toBe(currentOption);
+//             }
+
+//             // Validate count
+//             if (filteredRecords.length !== expectedCount) {
+
+//                 console.log(
+//                     `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
+//                 );
+//             }
+
+//             expect(filteredRecords.length).toBe(expectedCount);
+
+//         });
+
+        
+//     }
+//        await functions.simpleReload();
+// });
+
+
+
+
+
+
+
