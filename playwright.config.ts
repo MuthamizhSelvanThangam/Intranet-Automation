@@ -74,32 +74,15 @@ export default defineConfig({
   outputDir: path.resolve(ROOT, 'Downloads', 'TemporaryDownloads', 'PlaywrightOutput'),
 
   /* Configure projects for major browsers */
+  /* Only Edge is supported - the intranet app needs the local Edge
+     persistent profile for SSO. Other browsers are NOT validated. */
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
     {
       name: 'Edge',
       use: {
         browserName: 'chromium',
         channel: 'msedge',
       },
-    },
-    {
-      name: 'Chrome',
-      use: {
-        browserName: 'chromium',
-        channel: 'chrome'
-      },
-    },
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
     },
   ],
 });

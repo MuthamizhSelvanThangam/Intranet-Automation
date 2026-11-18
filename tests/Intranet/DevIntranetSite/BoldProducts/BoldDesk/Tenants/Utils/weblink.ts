@@ -6,7 +6,7 @@ export const site = {
     DevSite: SiteUrls.DevSite,
     IntranetWeb: SiteUrls.IntranetWeb,
     Intranet: SiteUrls.Intranet,
-    Dev_BoldSign_TenantList: 'https://dev-intranetweb.syncfusion.com/boldhub/boldsign/tenants',
+    Dev_BoldSign_TenantList: 'https://dev-intranetweb.syncfusion.com/boldhub/bolddesk/tenants',
    
     
     

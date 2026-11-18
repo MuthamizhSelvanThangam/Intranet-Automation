@@ -10,6 +10,7 @@ import { Page, Locator, expect } from "@playwright/test";
     readonly TenantNameColumnLink: Locator;
     readonly CreatedByColumnLink: Locator;
     readonly TenantIDColumnLink: Locator;
+    readonly refreshBtn: Locator;
 
     constructor(public page: Page) {
       
@@ -20,6 +21,7 @@ import { Page, Locator, expect } from "@playwright/test";
 
 
          this.excelExportBtn = page.locator('//*[@id="gridcollection_excelexport"]/span[2]').nth(0) // Excel button button 
+         this.refreshBtn = page.locator('//*[@id="main-section"]/div[1]/span[3]').nth(0)
        
        
     }
