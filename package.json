@@ -5,6 +5,7 @@
   "scripts": {
     "test:module": "npx playwright test --project=Edge",
     "test:boldbi": "cross-env MODULE=BoldBI npx playwright test tests/Intranet --project=Edge",
+    "test:boldbi:tenants": "playwright test \"tests/Intranet/DevIntranetSite/BoldProducts/BoldBI/Tenants/specs/.*\\.spec\\.ts\" --config=playwright.config.ts --project=Edge --workers=1",
     "test:boldreports": "cross-env MODULE=BoldReports npx playwright test tests/Intranet --project=Edge",
     "test:sfmla": "cross-env MODULE=SFMLA npx playwright test tests/Intranet --project=Edge",
     "test:billing": "cross-env MODULE=Billing npx playwright test tests/Intranet --project=Edge",

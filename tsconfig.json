@@ -15,17 +15,14 @@
       "@utilities/*": ["Utilities/*"],
       "@testdata/*": ["TestData/*"],
       "@api/*": ["API/*"],
-      "@reports/*": ["Reports/*"],
-
-  
-
-      
+      "@reports/*": ["Reports/*"]
     }
   },
   "include": [
     "tests/**/*.ts",
     "Common/**/*.ts",
     "Config/**/*.ts",
+    "IntraBase/**/*.ts",
     "Utilities/**/*.ts",
     "TestData/**/*.ts",
     "API/**/*.ts",
