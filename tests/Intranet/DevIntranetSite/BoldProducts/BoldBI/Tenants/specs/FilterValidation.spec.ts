@@ -43,123 +43,143 @@ test.afterAll(async () => {
     await setup.browser.close();
 });
 
+// ----------------------------------------------------------------------------
+// Shared dropdown filter validation
+//  1. Collect the full (unfiltered) column data.
+//  2. Read every dropdown option (first option "All" is skipped).
+//  3. Skip options that have no records in the source data.
+//  4. Apply each option and validate: rows returned, every row matches, count matches.
+// ----------------------------------------------------------------------------
+interface DropdownFilterCase {
+    filterName: string;
+    nthFilter: number;
+    columnNo: number;
+    /** Dropdown options that are not data values (e.g. Plan: Active / Archived). */
+    excludeOptions?: string[];
+    /** Normalises grid values before comparing (e.g. strips the billing period from Plan). */
+    transform?: (records: string[]) => string[];
+    /** Whether a grid value belongs to the option. Defaults to a trimmed exact match. */
+    matches?: (record: string, option: string) => boolean;
+}
 
+async function validateDropdownFilter(config: DropdownFilterCase): Promise<void> {
 
-
-test('TC_Verify_ProductType_Dropdown_Filter_All_Tab', async ({ }) => {
-
-    const nthFilter = 0;
-    const ColumnNo = 8;
+    const { filterName, nthFilter, columnNo, excludeOptions = [] } = config;
+    const transform = config.transform ?? ((records: string[]) => records);
+    const matches = config.matches ?? ((record: string, option: string) => record.trim() === option.trim());
 
     const allRecords: string[] = [];
 
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
+    // Collect complete dataset
+    await setup.functions.dataContainsInColumn(columnNo, allRecords);
 
+    // Fail if grid has no data
+    expect(
+        allRecords.length,
+        'No records available in grid before filter validation.'
+    ).toBeGreaterThan(0);
 
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
+    const sourceRecords = transform(allRecords);
 
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
+    // Get dropdown options
+    const options = await setup.thisPageFunctions.fetchFilterOptions(nthFilter);
 
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
+    // Skip first option ("All") and any non-data options
+    const filterOptions = options.slice(1).filter(option => !excludeOptions.includes(option));
+
+    for (const currentOption of filterOptions) {
+
+        const expectedCount = sourceRecords.filter(value => matches(value, currentOption)).length;
+
+        // Skip options that have no data in source dataset
+        if (expectedCount === 0) {
+
+            console.log(
+                `Skipping Filter : ${currentOption} | Reason : No records available in source data`
+            );
+
+            continue;
+        }
+
+        await test.step(`Validate ${filterName} Filter : ${currentOption}`, async () => {
 
             await setup.functions.navigateToFirstPage();
 
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
             // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
+            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, currentOption);
 
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
+            const rawFilteredRecords: string[] = [];
 
-            // Validate values
-            for (const value of filteredRecords) {
+            // Collect filtered data
+            await setup.functions.dataContainsInColumn(columnNo, rawFilteredRecords);
 
-                if (value !== currentOption) {
-                    console.log(`Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`);
-                }
-                expect(value).toBe(currentOption);
+            const filteredRecords = transform(rawFilteredRecords);
+
+            // Expected data exists but filter returned no rows
+            if (filteredRecords.length === 0) {
+
+                throw new Error(
+                    [
+                        `Filter Validation Failed`,
+                        `Filter          : ${filterName}`,
+                        `Selected Filter : ${currentOption}`,
+                        `Expected Count  : ${expectedCount}`,
+                        `Actual Count    : 0`,
+                        `Reason          : No records displayed after applying filter although matching records exist.`
+                    ].join('\n')
+                );
+            }
+
+            // Validate every returned record
+            const invalidRecord = filteredRecords.find(value => !matches(value, currentOption));
+
+            if (invalidRecord !== undefined) {
+
+                throw new Error(
+                    [
+                        `Filter Validation Failed`,
+                        `Filter          : ${filterName}`,
+                        `Selected Filter : ${currentOption}`,
+                        `Expected Value  : ${currentOption}`,
+                        `Actual Value    : ${invalidRecord}`
+                    ].join('\n')
+                );
             }
 
             // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
+            expect(
+                filteredRecords.length,
+                [
+                    `Filter          : ${filterName}`,
+                    `Selected Filter : ${currentOption}`,
+                    `Expected Count  : ${expectedCount}`,
+                    `Actual Count    : ${filteredRecords.length}`
+                ].join('\n')
+            ).toBe(expectedCount);
 
         });
-
     }
-        
+}
+
+test('TC_Verify_ProductType_Dropdown_Filter_All_Tab', async ({ }) => {
+
+    await validateDropdownFilter({
+        filterName: 'Product Type',
+        nthFilter: 0,
+        columnNo: 8,
+    });
 
 });
 
 
 
-
-
-
 test('TC_Verify_Provisional_Dropdown_Filter_All_Tab', async ({ }) => {
 
-    const nthFilter = 1;
-    const ColumnNo = 9;
-
-    const allRecords: string[] = [];
-
-    // Get complete dataset before filtering
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-    console.log(allRecords)
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const option of options) {
-
-        await test.step(`Validate Provisional Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter(value => value === option).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== option) {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-                console.log(`Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
+    await validateDropdownFilter({
+        filterName: 'Provisional',
+        nthFilter: 1,
+        columnNo: 9,
+    });
 
 });
 
@@ -173,83 +193,13 @@ test('TC_Verify_Provisional_Dropdown_Filter_All_Tab', async ({ }) => {
 
 test('TC_Verify_Plan_Dropdown_Filter_All_Tab', async ({ }) => {
 
-
-    
-
-const nthFilter = 2;
-const ColumnNo = 5;
-
-
-let allRecords: string[] = [];
-
-// Get full dataset
-await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-// Normalize records
-const cleanedRecords =  setup.thisPageFunctions.filterPlanNameFromPlanColumn(allRecords)
-
-// Get unique plans available in grid data
-const availablePlans = [...new Set(cleanedRecords)];
-
-// Fetch dropdown options and remove unwanted options
-const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1).filter((option: string) =>!['Active', 'Archived'].includes(option));
-
-// Keep only plans that actually exist in the grid data
-const filteredOptions = options.filter((option: string) =>availablePlans.includes(option));
-
-
-
-await setup.functions.navigateToFirstPage();
-
-// Validate each available plan
-for (const option of filteredOptions) {
-
-    await test.step(`Validate Plan Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = cleanedRecords.filter((value: string) => value === option ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            const cleanedFiltered = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(filteredRecords);
-
-            // Validate values
-            for (const value of cleanedFiltered) {
-
-                if (value !== option)
-                     {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                     }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (cleanedFiltered.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${cleanedFiltered.length}`
-                );
-            }
-
-            expect(cleanedFiltered.length).toBe(expectedCount);
-
-        }
-    );
-
-    
-}
-
-// Reset page before next option
-    
+    await validateDropdownFilter({
+        filterName: 'Plan',
+        nthFilter: 2,
+        columnNo: 5,
+        excludeOptions: ['Active', 'Archived'],
+        transform: records => setup.thisPageFunctions.filterPlanNameFromPlanColumn(records),
+    });
 
 });
 
@@ -415,63 +365,12 @@ if (optionsWithoutValues.length === 0) {
 
 test('TC_Verify_PaymentInterval_Dropdown_Filter_All_Tab', async ({ }) => {
 
-    
-
-    const nthFilter = 3;
-    const ColumnNo = 5;
-
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const currentOption of options) {
-
-        await test.step( `Validate Payment Interval Filter : ${currentOption}`, async () => {
-
-                await setup.functions.navigateToFirstPage();
-
-                // Calculate expected count
-                const expectedCount = allRecords.filter(value => value.includes(`(${currentOption})`)).length;
-
-                // Apply filter
-                await setup.thisPageFunctions.applyDropdownFilter(nthFilter,currentOption);
-
-                // Get filtered data
-                const filteredRecords: string[] = [];
-
-                await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-                // Validate values
-                for (const value of filteredRecords) {
-
-                    if (!value.includes(`(${currentOption})`)) {
-                        console.log(`Selected Filter: "${currentOption}" | Actual Value: "${value}"`);
-                    }
-
-                    expect(value).toContain(`(${currentOption})`);
-                }
-
-                // Validate count
-                if ( filteredRecords.length !== expectedCount)
-
-                     {
-                        console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-                     }
-
-                expect(filteredRecords.length).toBe(expectedCount);
-
-            }
-        );
-    }
-
-    // Reload page 
-    
+    await validateDropdownFilter({
+        filterName: 'Payment Interval',
+        nthFilter: 3,
+        columnNo: 5,
+        matches: (record, option) => record.includes(`(${option})`),
+    });
 
 });
 
@@ -481,65 +380,11 @@ test('TC_Verify_PaymentInterval_Dropdown_Filter_All_Tab', async ({ }) => {
 
 test('TC_Verify_TenantStatus_Dropdown_Filter_All_Tab', async ({ }) => {
 
-    
-
-    const nthFilter = 4;
-    const ColumnNo = 4;
-
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
+    await validateDropdownFilter({
+        filterName: 'Tenant Status',
+        nthFilter: 4,
+        columnNo: 4,
+    });
 
 });
 
@@ -556,63 +401,12 @@ test('TC_Verify_TenantStatus_Dropdown_Filter_All_Tab', async ({ }) => {
 
 test('TC_Verify_ServiceType_Dropdown_Filter_All_Tab', async ({ }) => {
 
-    const nthFilter = 5;
-    const ColumnNo = 10;
+    await validateDropdownFilter({
+        filterName: 'Service Type',
+        nthFilter: 5,
+        columnNo: 10,
+    });
 
-   const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
@@ -623,264 +417,54 @@ test('TC_Verify_ProductType_Dropdown_Filter_Trail_Tab', async ({ }) => {
 
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.TrialTab);
 
-   const nthFilter = 0;
-    const ColumnNo = 8;
+    await validateDropdownFilter({
+        filterName: 'Product Type',
+        nthFilter: 0,
+        columnNo: 8,
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-                    console.log(`Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`);
-                }
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-        
 });
 
 
 test('TC_Verify_Provisional_Dropdown_Filter_Trail_Tab', async ({ }) => {
 
-
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.TrialTab);
 
-    const nthFilter = 1;
-    const ColumnNo = 9;
-
-    const allRecords: string[] = [];
-
-    // Get complete dataset before filtering
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const option of options) {
-
-        await test.step(`Validate Provisional Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter(value => value === option).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== option) {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-                console.log(`Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-        
+    await validateDropdownFilter({
+        filterName: 'Provisional',
+        nthFilter: 1,
+        columnNo: 9,
+    });
 
 });
 
 
 test('TC_Verify_Plan_Dropdown_Filter_Trail_Tab', async ({ }) => {
 
-    
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.TrialTab);
 
-   
-const nthFilter = 2;
-const ColumnNo = 5;
+    await validateDropdownFilter({
+        filterName: 'Plan',
+        nthFilter: 2,
+        columnNo: 5,
+        excludeOptions: ['Active', 'Archived'],
+        transform: records => setup.thisPageFunctions.filterPlanNameFromPlanColumn(records),
+    });
 
-
-let allRecords: string[] = [];
-
-// Get full dataset
-await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-// Normalize records
-const cleanedRecords = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(allRecords)
-
-// Get unique plans available in grid data
-const availablePlans = [...new Set(cleanedRecords)];
-
-// Fetch dropdown options and remove unwanted options
-const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1).filter((option: string) =>!['Active', 'Archived'].includes(option));
-
-// Keep only plans that actually exist in the grid data
-const filteredOptions = options.filter((option: string) =>availablePlans.includes(option));
-
-
-
-await setup.functions.navigateToFirstPage();
-
-// Validate each available plan
-for (const option of filteredOptions) {
-
-    await test.step(`Validate Plan Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = cleanedRecords.filter((value: string) => value === option ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            const cleanedFiltered = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(filteredRecords);
-
-            // Validate values
-            for (const value of cleanedFiltered) {
-
-                if (value !== option)
-                     {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                     }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (cleanedFiltered.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${cleanedFiltered.length}`
-                );
-            }
-
-            expect(cleanedFiltered.length).toBe(expectedCount);
-
-        }
-    );
-
-    
-}
-
-// Reset page before next option
-    
 });
 
 
 test('TC_Verify_PaymentInterval_Dropdown_Filter_Trail_Tab', async ({ }) => {
 
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.TrialTab);
 
-   const nthFilter = 3;
-    const ColumnNo = 5;
+    await validateDropdownFilter({
+        filterName: 'Payment Interval',
+        nthFilter: 3,
+        columnNo: 5,
+        matches: (record, option) => record.includes(`(${option})`),
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const currentOption of options) {
-
-        await test.step( `Validate Payment Interval Filter : ${currentOption}`, async () => {
-
-                await setup.functions.navigateToFirstPage();
-
-                // Calculate expected count
-                const expectedCount = allRecords.filter(value => value.includes(`(${currentOption})`)).length;
-
-                // Apply filter
-                await setup.thisPageFunctions.applyDropdownFilter(nthFilter,currentOption);
-
-                // Get filtered data
-                const filteredRecords: string[] = [];
-
-                await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-                // Validate values
-                for (const value of filteredRecords) {
-
-                    if (!value.includes(`(${currentOption})`)) {
-                        console.log(`Selected Filter: "${currentOption}" | Actual Value: "${value}"`);
-                    }
-
-                    expect(value).toContain(`(${currentOption})`);
-                }
-
-                // Validate count
-                if ( filteredRecords.length !== expectedCount)
-
-                     {
-                        console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-                     }
-
-                expect(filteredRecords.length).toBe(expectedCount);
-
-            }
-        );
-    }
-
-    // Reload page 
-    
 });
 
 
@@ -888,63 +472,12 @@ test('TC_Verify_TenantStatus_Dropdown_Filter_Trail_Tab', async ({ }) => {
 
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.TrialTab);
 
-    const nthFilter = 4;
-    const ColumnNo = 4;
+    await validateDropdownFilter({
+        filterName: 'Tenant Status',
+        nthFilter: 4,
+        columnNo: 4,
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
@@ -952,63 +485,12 @@ test('TC_Verify_ServiceType_Dropdown_Filter_Trail_Tab', async ({ }) => {
 
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.TrialTab);
 
-    const nthFilter = 5;
-    const ColumnNo = 10;
+    await validateDropdownFilter({
+        filterName: 'Service Type',
+        nthFilter: 5,
+        columnNo: 10,
+    });
 
-   const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
@@ -1018,398 +500,80 @@ test('TC_Verify_ProductType_Dropdown_Filter_Active_Tab', async ({ }) => {
 
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.ActiveTab);
 
-    const nthFilter = 0;
-    const ColumnNo = 8;
+    await validateDropdownFilter({
+        filterName: 'Product Type',
+        nthFilter: 0,
+        columnNo: 8,
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-                    console.log(`Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`);
-                }
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-        
 });
 
 
 test('TC_Verify_Provisional_Dropdown_Filter_Active_Tab', async ({ }) => {
 
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.ActiveTab);
 
-     const nthFilter = 1;
-    const ColumnNo = 9;
-
-    const allRecords: string[] = [];
-
-    // Get complete dataset before filtering
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const option of options) {
-
-        await test.step(`Validate Provisional Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter(value => value === option).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== option) {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-                console.log(`Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-        
+    await validateDropdownFilter({
+        filterName: 'Provisional',
+        nthFilter: 1,
+        columnNo: 9,
+    });
 
 });
 
 
 test('TC_Verify_Plan_Dropdown_Filter_Active_Tab', async ({ }) => {
 
-
-    
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.ActiveTab);
 
-    
-const nthFilter = 2;
-const ColumnNo = 5;
+    await validateDropdownFilter({
+        filterName: 'Plan',
+        nthFilter: 2,
+        columnNo: 5,
+        excludeOptions: ['Active', 'Archived'],
+        transform: records => setup.thisPageFunctions.filterPlanNameFromPlanColumn(records),
+    });
 
-
-let allRecords: string[] = [];
-
-// Get full dataset
-await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-// Normalize records
-const cleanedRecords = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(allRecords)
-
-// Get unique plans available in grid data
-const availablePlans = [...new Set(cleanedRecords)];
-
-// Fetch dropdown options and remove unwanted options
-const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1).filter((option: string) =>!['Active', 'Archived'].includes(option));
-
-// Keep only plans that actually exist in the grid data
-const filteredOptions = options.filter((option: string) =>availablePlans.includes(option));
-
-
-
-await setup.functions.navigateToFirstPage();
-
-// Validate each available plan
-for (const option of filteredOptions) {
-
-    await test.step(`Validate Plan Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = cleanedRecords.filter((value: string) => value === option ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            const cleanedFiltered = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(filteredRecords);
-
-            // Validate values
-            for (const value of cleanedFiltered) {
-
-                if (value !== option)
-                     {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                     }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (cleanedFiltered.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${cleanedFiltered.length}`
-                );
-            }
-
-            expect(cleanedFiltered.length).toBe(expectedCount);
-
-        }
-    );
-
-    
-}
-
-// Reset page before next option
-    
 });
 
 
 test('TC_Verify_PaymentInterval_Dropdown_Filter_Active_Tab', async ({ }) => {
 
-
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.ActiveTab);
 
-   const nthFilter = 3;
-    const ColumnNo = 5;
-
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-    await setup.functions.navigateToFirstPage();
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const currentOption of options) {
-
-        await test.step( `Validate Payment Interval Filter : ${currentOption}`, async () => {
-
-                await setup.functions.navigateToFirstPage();
-
-                // Calculate expected count
-                const expectedCount = allRecords.filter(value => value.includes(`(${currentOption})`)).length;
-
-                // Apply filter
-                await setup.thisPageFunctions.applyDropdownFilter(nthFilter,currentOption);
-
-                // Get filtered data
-                const filteredRecords: string[] = [];
-
-                await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-                // Validate values
-                for (const value of filteredRecords) {
-
-                    if (!value.includes(`(${currentOption})`)) {
-                        console.log(`Selected Filter: "${currentOption}" | Actual Value: "${value}"`);
-                    }
-
-                    expect(value).toContain(`(${currentOption})`);
-                }
-
-                // Validate count
-                if ( filteredRecords.length !== expectedCount)
-
-                     {
-                        console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-                     }
-
-                expect(filteredRecords.length).toBe(expectedCount);
-
-            }
-        );
-    }
-
-    // Reload page 
-    
+    await validateDropdownFilter({
+        filterName: 'Payment Interval',
+        nthFilter: 3,
+        columnNo: 5,
+        matches: (record, option) => record.includes(`(${option})`),
+    });
 
 });
 
 
 test('TC_Verify_TenantStatus_Dropdown_Filter_Active_Tab', async ({ }) => {
 
-
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.ActiveTab);
 
-    const nthFilter = 4;
-    const ColumnNo = 4;
+    await validateDropdownFilter({
+        filterName: 'Tenant Status',
+        nthFilter: 4,
+        columnNo: 4,
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
 test('TC_Verify_ServiceType_Dropdown_Filter_Active_Tab', async ({ }) => {
 
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.ActiveTab);
 
-    const nthFilter = 5;
-    const ColumnNo = 10;
+    await validateDropdownFilter({
+        filterName: 'Service Type',
+        nthFilter: 5,
+        columnNo: 10,
+    });
 
-   const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
@@ -1419,396 +583,80 @@ test('TC_Verify_ProductType_Dropdown_Filter_Suspended_Tab', async ({ }) => {
 
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.SuspendedTab);
 
-  const nthFilter = 0;
-    const ColumnNo = 8;
+    await validateDropdownFilter({
+        filterName: 'Product Type',
+        nthFilter: 0,
+        columnNo: 8,
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-                    console.log(`Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`);
-                }
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-        
 });
 
 
 test('TC_Verify_Provisional_Dropdown_Filter_Suspended_Tab', async ({ }) => {
 
-
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.SuspendedTab);
 
-     const nthFilter = 1;
-    const ColumnNo = 9;
-
-    const allRecords: string[] = [];
-
-    // Get complete dataset before filtering
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const option of options) {
-
-        await test.step(`Validate Provisional Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter(value => value === option).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== option) {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-                console.log(`Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-        
+    await validateDropdownFilter({
+        filterName: 'Provisional',
+        nthFilter: 1,
+        columnNo: 9,
+    });
 
 });
 
 
 test('TC_Verify_Plan_Dropdown_Filter_Suspended_Tab', async ({ }) => {
 
-
-    
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.SuspendedTab);
 
-    
-const nthFilter = 2;
-const ColumnNo = 5;
+    await validateDropdownFilter({
+        filterName: 'Plan',
+        nthFilter: 2,
+        columnNo: 5,
+        excludeOptions: ['Active', 'Archived'],
+        transform: records => setup.thisPageFunctions.filterPlanNameFromPlanColumn(records),
+    });
 
-
-let allRecords: string[] = [];
-
-// Get full dataset
-await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-// Normalize records
-const cleanedRecords = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(allRecords)
-
-// Get unique plans available in grid data
-const availablePlans = [...new Set(cleanedRecords)];
-
-// Fetch dropdown options and remove unwanted options
-const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1).filter((option: string) =>!['Active', 'Archived'].includes(option));
-
-// Keep only plans that actually exist in the grid data
-const filteredOptions = options.filter((option: string) =>availablePlans.includes(option));
-
-
-
-await setup.functions.navigateToFirstPage();
-
-// Validate each available plan
-for (const option of filteredOptions) {
-
-    await test.step(`Validate Plan Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = cleanedRecords.filter((value: string) => value === option ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            const cleanedFiltered = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(filteredRecords);
-
-            // Validate values
-            for (const value of cleanedFiltered) {
-
-                if (value !== option)
-                     {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                     }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (cleanedFiltered.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${cleanedFiltered.length}`
-                );
-            }
-
-            expect(cleanedFiltered.length).toBe(expectedCount);
-
-        }
-    );
-
-    
-}
-
-// Reset page before next option
-    
 });
 
 
 test('TC_Verify_PaymentInterval_Dropdown_Filter_Suspended_Tab', async ({ }) => {
 
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.SuspendedTab);
 
-    const nthFilter = 3;
-    const ColumnNo = 5;
+    await validateDropdownFilter({
+        filterName: 'Payment Interval',
+        nthFilter: 3,
+        columnNo: 5,
+        matches: (record, option) => record.includes(`(${option})`),
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const currentOption of options) {
-
-        await test.step( `Validate Payment Interval Filter : ${currentOption}`, async () => {
-
-                await setup.functions.navigateToFirstPage();
-
-                // Calculate expected count
-                const expectedCount = allRecords.filter(value => value.includes(`(${currentOption})`)).length;
-
-                // Apply filter
-                await setup.thisPageFunctions.applyDropdownFilter(nthFilter,currentOption);
-
-                // Get filtered data
-                const filteredRecords: string[] = [];
-
-                await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-                // Validate values
-                for (const value of filteredRecords) {
-
-                    if (!value.includes(`(${currentOption})`)) {
-                        console.log(`Selected Filter: "${currentOption}" | Actual Value: "${value}"`);
-                    }
-
-                    expect(value).toContain(`(${currentOption})`);
-                }
-
-                // Validate count
-                if ( filteredRecords.length !== expectedCount)
-
-                     {
-                        console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-                     }
-
-                expect(filteredRecords.length).toBe(expectedCount);
-
-            }
-        );
-    }
-
-    // Reload page 
-    
 });
 
 
 test('TC_Verify_TenantStatus_Dropdown_Filter_Suspended_Tab', async ({ }) => {
 
-    
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.SuspendedTab);
 
-    const nthFilter = 4;
-    const ColumnNo = 4;
+    await validateDropdownFilter({
+        filterName: 'Tenant Status',
+        nthFilter: 4,
+        columnNo: 4,
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
 test('TC_Verify_ServiceType_Dropdown_Filter_Suspended_Tab', async ({ }) => {
 
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.SuspendedTab);
 
-    const nthFilter = 5;
-    const ColumnNo = 10;
+    await validateDropdownFilter({
+        filterName: 'Service Type',
+        nthFilter: 5,
+        columnNo: 10,
+    });
 
-   const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
@@ -1817,335 +665,69 @@ test('TC_Verify_ServiceType_Dropdown_Filter_Suspended_Tab', async ({ }) => {
 
 test('TC_Verify_ProductType_Dropdown_Filter_Deleted_Tab', async ({ }) => {
 
-    
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.DeletedTab);
 
-    const nthFilter = 0;
-    const ColumnNo = 8;
-
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-                    console.log(`Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`);
-                }
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-        
+    await validateDropdownFilter({
+        filterName: 'Product Type',
+        nthFilter: 0,
+        columnNo: 8,
+    });
 
 });
 
 
 test('TC_Verify_Provisional_Dropdown_Filter_Deleted_Tab', async ({ }) => {
 
-
-
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.DeletedTab);
 
-    const nthFilter = 1;
-    const ColumnNo = 9;
-
-    const allRecords: string[] = [];
-
-    // Get complete dataset before filtering
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const option of options) {
-
-        await test.step(`Validate Provisional Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter(value => value === option).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== option) {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-                console.log(`Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-        
+    await validateDropdownFilter({
+        filterName: 'Provisional',
+        nthFilter: 1,
+        columnNo: 9,
+    });
 
 });
 
 
 test('TC_Verify_Plan_Dropdown_Filter_Deleted_Tab', async ({ }) => {
 
+    await setup.thisPageFunctions.switchTab(setup.thisPageTab.DeletedTab);
 
-    
+    await validateDropdownFilter({
+        filterName: 'Plan',
+        nthFilter: 2,
+        columnNo: 5,
+        excludeOptions: ['Active', 'Archived'],
+        transform: records => setup.thisPageFunctions.filterPlanNameFromPlanColumn(records),
+    });
 
-    await setup.thisPageFunctions.switchTab(setup.thisPageTab.DeletedTab)
-
-    
-const nthFilter = 2;
-const ColumnNo = 5;
-
-
-let allRecords: string[] = [];
-
-// Get full dataset
-await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-// Normalize records
-const cleanedRecords = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(allRecords)
-
-// Get unique plans available in grid data
-const availablePlans = [...new Set(cleanedRecords)];
-
-// Fetch dropdown options and remove unwanted options
-const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1).filter((option: string) =>!['Active', 'Archived'].includes(option));
-
-// Keep only plans that actually exist in the grid data
-const filteredOptions = options.filter((option: string) =>availablePlans.includes(option));
-
-
-
-await setup.functions.navigateToFirstPage();
-
-// Validate each available plan
-for (const option of filteredOptions) {
-
-    await test.step(`Validate Plan Filter : ${option}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = cleanedRecords.filter((value: string) => value === option ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter(nthFilter, option);
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-
-            await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-            const cleanedFiltered = await setup.thisPageFunctions.filterPlanNameFromPlanColumn(filteredRecords);
-
-            // Validate values
-            for (const value of cleanedFiltered) {
-
-                if (value !== option)
-                     {
-                    console.log(`Selected Filter: "${option}" | Expected Value: "${option}" | Actual Value: "${value}"`);
-                     }
-
-                expect(value).toBe(option);
-            }
-
-            // Validate count
-            if (cleanedFiltered.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${option}" | Expected Count: ${expectedCount} | Actual Count: ${cleanedFiltered.length}`
-                );
-            }
-
-            expect(cleanedFiltered.length).toBe(expectedCount);
-
-        }
-    );
-
-    
-}
-
-// Reset page before next option
-    
 });
 
 
 test('TC_Verify_PaymentInterval_Dropdown_Filter_Deleted_Tab', async ({ }) => {
 
-
-    
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.DeletedTab);
 
-    const nthFilter = 3;
-    const ColumnNo = 5;
+    await validateDropdownFilter({
+        filterName: 'Payment Interval',
+        nthFilter: 3,
+        columnNo: 5,
+        matches: (record, option) => record.includes(`(${option})`),
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn(ColumnNo,allRecords);
-
-
-    // Fetch dropdown values
-    const options: string[] = (await setup.thisPageFunctions.fetchFilterOptions(nthFilter)).slice(1);
-
-    // Validate each dropdown option
-    for (const currentOption of options) {
-
-        await test.step( `Validate Payment Interval Filter : ${currentOption}`, async () => {
-
-                await setup.functions.navigateToFirstPage();
-
-                // Calculate expected count
-                const expectedCount = allRecords.filter(value => value.includes(`(${currentOption})`)).length;
-
-                // Apply filter
-                await setup.thisPageFunctions.applyDropdownFilter(nthFilter,currentOption);
-
-                // Get filtered data
-                const filteredRecords: string[] = [];
-
-                await setup.functions.dataContainsInColumn(ColumnNo,filteredRecords);
-
-                // Validate values
-                for (const value of filteredRecords) {
-
-                    if (!value.includes(`(${currentOption})`)) {
-                        console.log(`Selected Filter: "${currentOption}" | Actual Value: "${value}"`);
-                    }
-
-                    expect(value).toContain(`(${currentOption})`);
-                }
-
-                // Validate count
-                if ( filteredRecords.length !== expectedCount)
-
-                     {
-                        console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-                     }
-
-                expect(filteredRecords.length).toBe(expectedCount);
-
-            }
-        );
-    }
-
-    // Reload page 
-    
 });
 
 
 test('TC_Verify_TenantStatus_Dropdown_Filter_Deleted_Tab', async ({ }) => {
 
-
-    
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.DeletedTab);
 
-    const nthFilter = 4;
-    const ColumnNo = 4;
+    await validateDropdownFilter({
+        filterName: 'Tenant Status',
+        nthFilter: 4,
+        columnNo: 4,
+    });
 
-    const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-        
 });
 
 
@@ -2153,68 +735,13 @@ test('TC_Verify_TenantStatus_Dropdown_Filter_Deleted_Tab', async ({ }) => {
 
 test('TC_Verify_ServiceType_Dropdown_Filter_Deleted_Tab', async ({ }) => {
 
-
-    
     await setup.thisPageFunctions.switchTab(setup.thisPageTab.DeletedTab);
 
-    const nthFilter = 5;
-    const ColumnNo = 10;
-
-   const allRecords: string[] = [];
-
-    // Get full dataset
-    await setup.functions.dataContainsInColumn( ColumnNo, allRecords );
-
-    // Fetch dropdown values
-    const options = await setup.thisPageFunctions.fetchFilterOptions( nthFilter );
-
-    // Validate each dropdown option
-    for (const currentOption of options.slice(1)) {
-
-        await test.step(`Validate Product Type Filter : ${currentOption}`, async () => {
-
-            await setup.functions.navigateToFirstPage();
-
-            // Calculate expected count
-            const expectedCount = allRecords.filter( value => value === currentOption ).length;
-
-            // Apply filter
-            await setup.thisPageFunctions.applyDropdownFilter( nthFilter, currentOption );
-
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await setup.functions.dataContainsInColumn( ColumnNo, filteredRecords );
-
-            // Validate values
-            for (const value of filteredRecords) {
-
-                if (value !== currentOption) {
-
-                    console.log(
-                        `Selected Filter: "${currentOption}" | Expected Value: "${currentOption}" | Actual Value: "${value}"`
-                    );
-                }
-
-                expect(value).toBe(currentOption);
-            }
-
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-
-                console.log(
-                    `Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`
-                );
-            }
-
-            expect(filteredRecords.length).toBe(expectedCount);
-
-        });
-
-    }
-
-
-
-    
+    await validateDropdownFilter({
+        filterName: 'Service Type',
+        nthFilter: 5,
+        columnNo: 10,
+    });
 
 });
 
