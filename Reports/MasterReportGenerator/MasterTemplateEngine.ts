@@ -9,7 +9,7 @@
  *   - PERFORMANCE FIRST: minimal JS, lazy rendering, lightweight inline SVG
  *     chart instead of heavy charting libraries.
  *   - Simple, clean, enterprise UI: sidebar nav + KPI cards + table grid.
- *   - Hash-based routing: #/overview  and  #/page/<encodedPageKey>
+ *   - Hash-based routing: #/overview, #/page/<encodedPageKey>, #/spec/<encodedSpecPath>
  *   - Light / Dark mode persisted to localStorage.
  *
  * Performance for 6000+ test cases:
@@ -133,6 +133,7 @@ function buildHtml(store: MasterStore): string {
         </div>
       </header>
 
+      <div class="loader" id="loader" role="status" aria-live="polite"><span class="spinner"></span><span>Rendering report…</span></div>
       <section class="content" id="content"><!-- rendered by JS --></section>
 
       <footer class="footer">
@@ -152,6 +153,12 @@ function buildHtml(store: MasterStore): string {
     </div>
   </div>
 
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-label="Test case details">
+    <div class="drawer-head"><h3>Test Case Details</h3><button class="modal-close" id="drawerClose" aria-label="Close details">&times;</button></div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
 <script id="reportData" type="application/json">${dataJson}</script>
 <script>${JS}</script>
 </body>
@@ -169,9 +176,10 @@ const CSS = `
   --accent:#2563eb;--accent-soft:#dbeafe;
   --pass:#16a34a;--fail:#dc2626;--skip:#d97706;
   --pass-bg:#dcfce7;--fail-bg:#fee2e2;--skip-bg:#fef3c7;
-  --radius:8px;--shadow:0 1px 3px rgba(15,23,42,.06);
+  --radius:8px;--shadow:0 1px 3px rgba(15,23,42,.06);--text-soft:#334155;
 }
 [data-theme="dark"]{
+  --text-soft:#cbd5e1;
   --bg:#0b1220;--card:#111827;--sidebar:#0f172a;--sidebar-fg:#94a3b8;
   --text:#f1f5f9;--muted:#94a3b8;--border:#1f2937;--hover:#1e293b;
   --accent:#3b82f6;--accent-soft:rgba(59,130,246,.15);
@@ -243,7 +251,8 @@ body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;background
 .legend-count{font-weight:600;margin-left:auto;color:var(--text)}
 /* Page header */
 .page-head{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px;box-shadow:var(--shadow);display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}
-.page-head h2{margin:0 0 4px;font-size:18px;font-weight:600;color:var(--text)}
+.page-head h2{margin:0 0 4px;font-size:18px;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.page-head-title{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
 .page-head .stats{display:flex;gap:18px;flex-wrap:wrap}
 .page-head .stat{display:flex;flex-direction:column;gap:2px}
 .page-head .stat-lbl{font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -260,14 +269,20 @@ body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;background
 .btn:hover{background:var(--hover)}
 /* Table */
 .table-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.table-scroll{overflow:auto;max-height:68vh}
+.table-scroll.small{max-height:300px}
 table{width:100%;border-collapse:collapse;font-size:13px}
-thead th{background:var(--bg);text-align:left;padding:10px 14px;font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0}
+thead th{background:var(--bg);text-align:left;padding:10px 14px;font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--border)}
 [data-theme="dark"] thead th{background:#0f172a}
 tbody td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:top}
 tbody tr:last-child td{border-bottom:none}
 tbody tr:hover{background:var(--hover)}
-.test-name{font-weight:500;color:var(--text)}
+tbody tr.clickable{cursor:pointer}
+tbody tr.clickable:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.test-name{font-weight:500;color:var(--text);overflow-wrap:anywhere;word-break:break-word;min-width:200px}
+.spec-cell{color:var(--muted);font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .status-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.status-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .status-badge.pass{background:var(--pass-bg);color:var(--pass)}
 .status-badge.fail{background:var(--fail-bg);color:var(--fail)}
 .status-badge.skip{background:var(--skip-bg);color:var(--skip)}
@@ -290,11 +305,72 @@ tbody tr:hover{background:var(--hover)}
 .modal-head h3{margin:0;font-size:15px;font-weight:600}
 .modal-close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);line-height:1}
 .modal-pre{background:#0f172a;color:#e2e8f0;padding:16px 20px;font-family:'Consolas','Courier New',monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;margin:0;max-height:55vh;overflow:auto}
+/* Sidebar tree: long names, spec files */
+.nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-item .count{flex-shrink:0}
+.nav-specs{margin-left:14px;border-left:1px solid var(--border);padding-left:4px}
+.nav-item.spec-item{font-size:12px;padding:5px 8px}
+.caret-btn{font-size:9px;color:var(--muted);width:16px;height:16px;line-height:16px;text-align:center;border-radius:4px;flex-shrink:0;transition:transform .1s}
+.caret-btn:hover{background:var(--hover);color:var(--text)}
+.caret-btn.open{transform:rotate(90deg)}
+/* Loader */
+.loader{display:none;align-items:center;gap:10px;padding:10px 24px;font-size:12px;color:var(--muted);background:var(--card);border-bottom:1px solid var(--border)}
+.loader.show{display:flex}
+.spinner{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Comparison strip */
+.cmp-strip{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.cmp-title{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;margin-bottom:8px}
+.cmp-items{display:flex;flex-wrap:wrap;gap:8px 28px}
+.cmp-item{display:flex;align-items:baseline;gap:8px;font-size:14px}
+.cmp-k{color:var(--muted);font-size:12px;font-weight:600}
+.cmp-v{font-weight:700;color:var(--text)}
+.cmp-d{font-weight:700;font-size:13px}
+.cmp-d.good{color:var(--pass)}
+.cmp-d.bad{color:var(--fail)}
+.cmp-d.flat{color:var(--muted)}
+/* Ranked lists (slowest / failed) */
+.rank-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:6px;cursor:pointer}
+.rank-row:hover,.rank-row:focus-visible{background:var(--hover);outline:none}
+.rank-n{width:20px;text-align:right;font-size:12px;color:var(--muted);flex-shrink:0}
+.rank-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.rank-name{font-size:13px;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-sub{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-val{font-size:13px;font-weight:700;color:var(--text);flex-shrink:0}
+.count-pill{margin-left:6px;font-size:11px;font-weight:600;color:var(--fail);background:var(--fail-bg);padding:2px 8px;border-radius:999px;text-transform:none;letter-spacing:0}
+/* Spec file list + back link */
+.spec-list{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;box-shadow:var(--shadow)}
+.spec-list summary{padding:10px 16px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text)}
+.back-link{display:inline-block;margin-bottom:10px;font-size:13px;color:var(--accent);text-decoration:none;font-weight:600}
+.back-link:hover{text-decoration:underline}
+/* Detail drawer */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:90}
+.drawer-overlay.open{display:block}
+.drawer{position:fixed;top:0;right:0;height:100%;width:520px;max-width:100%;background:var(--card);border-left:1px solid var(--border);box-shadow:-8px 0 30px rgba(0,0,0,.18);transform:translateX(100%);visibility:hidden;transition:transform .15s ease,visibility 0s .15s;z-index:100;display:flex;flex-direction:column}
+.drawer.open{transform:none;visibility:visible;transition:transform .15s ease}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border)}
+.drawer-head h3{margin:0;font-size:15px;font-weight:600}
+.drawer-body{padding:16px 18px;overflow:auto;flex:1}
+.d-row{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+.d-k{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;width:110px;flex-shrink:0;padding-top:2px}
+.d-row .d-v{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}
+.drawer-body > .d-k{display:block;width:auto;margin:16px 0 6px}
+.d-pre{background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:6px;font-family:'Consolas','Courier New',monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;margin:0;max-height:300px;overflow:auto}
 /* Responsive */
 @media(max-width:900px){
   .sidebar{position:fixed;left:0;z-index:30;width:250px}
   .sidebar.collapsed{transform:translateX(-100%);width:250px}
   .content{padding:16px}
+  .topbar{padding:12px 16px;flex-wrap:wrap}
+  .topbar-actions .meta-pill{display:none}
+  .page-head .stats{gap:12px}
+  .controls input[type="text"]{min-width:140px}
+  .kpi-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+}
+@media(max-width:600px){
+  .drawer{width:100%}
+  .d-row{flex-direction:column;gap:2px}
+  .footer{padding:10px 16px}
 }
 `;
 
@@ -306,55 +382,76 @@ const JS = `
 (function(){
   'use strict';
   var store = JSON.parse(document.getElementById('reportData').textContent);
-  var state = { route:'overview', pageKey:null, filter:'all', search:'', page:1, pageSize:50, navFilter:'' };
+  var state = { route:'overview', pageKey:null, specKey:null, filter:'all', search:'', page:1, pageSize:50,
+                navFilter:'', open:{}, collapsed:{}, totalPages:1 };
+  var ANSI = /\\u001b\\[[0-9;]*m/g;
+  function byId(id){ return document.getElementById(id); }
 
   // ---- Theme ----
   var theme = localStorage.getItem('mr-theme') || 'light';
   document.body.setAttribute('data-theme', theme);
-  document.getElementById('themeToggle').textContent = theme === 'dark' ? '☀' : '🌙';
-  document.getElementById('themeToggle').addEventListener('click', function(){
+  byId('themeToggle').textContent = theme === 'dark' ? '☀' : '🌙';
+  byId('themeToggle').addEventListener('click', function(){
     theme = theme === 'dark' ? 'light' : 'dark';
     document.body.setAttribute('data-theme', theme);
     localStorage.setItem('mr-theme', theme);
-    document.getElementById('themeToggle').textContent = theme === 'dark' ? '☀' : '🌙';
+    byId('themeToggle').textContent = theme === 'dark' ? '☀' : '🌙';
   });
 
   // ---- Sidebar toggle ----
-  document.getElementById('sidebarToggle').addEventListener('click', function(){
-    document.getElementById('sidebar').classList.toggle('collapsed');
+  byId('sidebarToggle').addEventListener('click', function(){
+    byId('sidebar').classList.toggle('collapsed');
   });
-  document.getElementById('navSearch').addEventListener('input', function(e){
+  byId('navSearch').addEventListener('input', function(e){
     state.navFilter = e.target.value.toLowerCase().trim();
     renderNav();
   });
 
-  // ---- Build flat index ----
+  // ---- Loading indicator ----
+  var loader = byId('loader');
+  function renderWithLoader(){
+    loader.classList.add('show');
+    requestAnimationFrame(function(){
+      setTimeout(function(){
+        try { render(); } finally { loader.classList.remove('show'); }
+      }, 0);
+    });
+  }
+
+  // ---- Build indexes once (pages -> spec files -> tests) ----
   var allTests = [];
-  var pages = {};  // pageKey -> { name, path[], tests[], stats }
+  var pages = {};   // pageKey -> { key, name, path[], tests[], files[], pass, fail, skip, lastRun }
+  var files = {};   // spec path -> { fp, name, pageKey, list[], pass, fail, skip, lastRunAt, history[] }
   Object.keys(store.files).forEach(function(fp){
     var f = store.files[fp];
     var pageKey = f.site + '/' + f.product + '/' + f.module + '/' + f.page;
-    var pagePath = [f.site, f.product, f.module, f.page];
-    if(!pages[pageKey]) pages[pageKey] = { key:pageKey, name:f.page, path:pagePath, tests:[], pass:0, fail:0, skip:0, lastRun:null };
+    var pg = pages[pageKey];
+    if(!pg) pg = pages[pageKey] = { key:pageKey, name:f.page, path:[f.site, f.product, f.module, f.page],
+      tests:[], files:[], pass:0, fail:0, skip:0, lastRun:null };
+    var fi = files[fp] = { fp:fp, name:f.testFile, pageKey:pageKey, list:[], pass:0, fail:0, skip:0,
+      lastRunAt:f.lastRunAt || '', history:f.history || [] };
+    pg.files.push(fp);
     Object.keys(f.tests).forEach(function(title){
       var t = f.tests[title];
-      allTests.push({ title:title, status:t.status, duration:t.duration||0, startedAt:t.startedAt,
-        errorMessage:t.errorMessage, stackTrace:t.stackTrace, projectName:t.projectName, retries:t.retries||0,
+      var o = { id:allTests.length, title:title, status:t.status, duration:t.duration || 0, startedAt:t.startedAt,
+        errorMessage:t.errorMessage, stackTrace:t.stackTrace, projectName:t.projectName, retries:t.retries || 0,
         filePath:fp, testFile:f.testFile, pageKey:pageKey,
-        site:f.site, product:f.product, module:f.module, page:f.page });
-      pages[pageKey].tests.push(title);
-      if(t.status === 'Pass') pages[pageKey].pass++;
-      else if(t.status === 'Skipped') pages[pageKey].skip++;
-      else pages[pageKey].fail++;
+        site:f.site, product:f.product, module:f.module, page:f.page };
+      allTests.push(o); pg.tests.push(o); fi.list.push(o);
+      var k = t.status === 'Pass' ? 'pass' : t.status === 'Skipped' ? 'skip' : 'fail';
+      pg[k]++; fi[k]++;
       var ts = Date.parse(t.startedAt || '');
-      if(!isNaN(ts) && (!pages[pageKey].lastRun || ts > pages[pageKey].lastRun)) pages[pageKey].lastRun = ts;
+      if(!isNaN(ts) && (!pg.lastRun || ts > pg.lastRun)) pg.lastRun = ts;
     });
   });
+  Object.keys(pages).forEach(function(k){
+    pages[k].files.sort(function(a, b){ return files[a].name.localeCompare(files[b].name); });
+  });
 
+  // ---- Helpers ----
   function statusClass(s){ return s === 'Pass' ? 'pass' : s === 'Skipped' ? 'skip' : 'fail'; }
-
   function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}); }
-
+  function stripAnsi(s){ return String(s==null?'':s).replace(ANSI, ''); }
   function fmtDate(iso){
     if(!iso) return '<span class="muted">-</span>';
     var d = new Date(iso);
@@ -365,10 +462,12 @@ const JS = `
     if(ms < 1000) return ms + 'ms';
     return (ms/1000).toFixed(1) + 's';
   }
+  function fmtDur(ms){ return ms < 1000 ? ms + 'ms' : (ms/1000).toFixed(1) + 's'; }
   function fmtDateTime(ts){
     if(!ts) return '-';
     return new Date(ts).toLocaleString();
   }
+  function pct(p, total){ return total ? Math.round(p/total*100) : 0; }
 
   // ---- Summary ----
   function getSummary(tests){
@@ -382,6 +481,39 @@ const JS = `
       if(!isNaN(ts) && ts>last) last = ts;
     });
     return { total:tests.length, pass:p, fail:f, skip:s, dur:dur, lastExec:last };
+  }
+
+  // ---- Current vs previous run (uses the per-spec history already in the store) ----
+  function compareScope(fileKeys){
+    var cur = {p:0,f:0,s:0}, prev = {p:0,f:0,s:0}, has = false;
+    fileKeys.forEach(function(fp){
+      var fi = files[fp], h = fi.history;
+      cur.p += fi.pass; cur.f += fi.fail; cur.s += fi.skip;
+      if(h && h.length > 1){
+        var q = h[h.length - 2];
+        prev.p += q.passed; prev.f += q.failed; prev.s += q.skipped; has = true;
+      } else {
+        prev.p += fi.pass; prev.f += fi.fail; prev.s += fi.skip;
+      }
+    });
+    return { cur:cur, prev:prev, has:has };
+  }
+  function cmpItem(label, a, b, goodWhenUp){
+    var d = b - a;
+    var cls = d === 0 ? 'flat' : ((d > 0) === goodWhenUp ? 'good' : 'bad');
+    return '<div class="cmp-item"><span class="cmp-k">' + label + '</span><span class="cmp-v">' + a + ' &rarr; ' + b +
+      '</span><span class="cmp-d ' + cls + '">(' + (d > 0 ? '+' : '') + d + ')</span></div>';
+  }
+  function compareHtml(fileKeys){
+    var c = compareScope(fileKeys);
+    var html = '<div class="cmp-strip"><div class="cmp-title">Current Run vs Previous Run</div>';
+    if(!c.has){
+      html += '<div class="muted">No previous run recorded yet. The comparison appears after the next run.</div>';
+    } else {
+      html += '<div class="cmp-items">' + cmpItem('Passed', c.prev.p, c.cur.p, true) +
+        cmpItem('Failed', c.prev.f, c.cur.f, false) + cmpItem('Skipped', c.prev.s, c.cur.s, false) + '</div>';
+    }
+    return html + '</div>';
   }
 
   // ---- Donut SVG (lightweight, no library) ----
@@ -409,161 +541,246 @@ const JS = `
     return '<div class="donut-wrap"><svg class="donut" width="140" height="140" viewBox="0 0 140 140">' + circles + '<text x="70" y="74" text-anchor="middle" font-size="18" font-weight="700" fill="var(--text)">' + total + '</text><text x="70" y="90" text-anchor="middle" font-size="9" fill="var(--muted)">TOTAL</text></svg><div class="donut-legend">' + legend + '</div></div>';
   }
 
-  // ---- Routing ----
+  // ---- Routing: #/overview, #/page/<pageKey>, #/spec/<spec path> ----
+  function safeDecode(s){ try { return decodeURIComponent(s); } catch(e){ return s; } }
   function parseHash(){
     var h = location.hash.replace(/^#\\/?/, '');
-    if(!h || h === 'overview'){ state.route = 'overview'; state.pageKey = null; }
-    else if(h.indexOf('page/') === 0){ state.route = 'page'; state.pageKey = decodeURIComponent(h.slice(5)); }
-    else { state.route = 'overview'; state.pageKey = null; }
+    state.route = 'overview'; state.pageKey = null; state.specKey = null;
+    if(h.indexOf('page/') === 0){
+      state.route = 'page'; state.pageKey = safeDecode(h.slice(5));
+    } else if(h.indexOf('spec/') === 0){
+      var fp = safeDecode(h.slice(5));
+      if(files[fp]){ state.route = 'spec'; state.specKey = fp; state.pageKey = files[fp].pageKey; }
+    }
   }
-  window.addEventListener('hashchange', function(){ parseHash(); state.page = 1; render(); });
+  window.addEventListener('hashchange', function(){ parseHash(); state.page = 1; renderWithLoader(); });
 
-  // ---- Sidebar nav ----
+  // ---- Sidebar nav: site > product > module > page > spec file ----
+  function navGroup(label, gkey, inner){
+    var c = state.collapsed[gkey];
+    return '<div class="nav-group"><div class="nav-group-label" data-toggle="group" data-gkey="' + escHtml(gkey) + '" title="' + escHtml(label) + '">' +
+      '<span class="caret' + (c ? '' : ' open') + '">▶</span><span class="nav-label">' + escHtml(label) + '</span></div>' +
+      '<div class="nav-children' + (c ? ' collapsed' : '') + '">' + inner + '</div></div>';
+  }
+  function dotFor(fail, skip, pass){ return fail ? 'fail' : (skip && !pass ? 'mixed' : 'pass'); }
+
   function renderNav(){
-    var nav = document.getElementById('nav');
-    var overviewActive = state.route==='overview' ? ' active' : '';
-    var html = '<div class="nav-item overview' + overviewActive + '" data-nav="overview"><span>📊</span><span>Overview</span><span class="count">' + allTests.length + '</span></div>';
+    var nav = byId('nav'), f = state.navFilter;
+    var html = '<div class="nav-item overview' + (state.route==='overview' ? ' active' : '') + '" data-nav="overview"><span>📊</span><span class="nav-label">Overview</span><span class="count">' + allTests.length + '</span></div>';
 
-    // Build tree: site -> product -> module -> page
     var tree = {};
     Object.keys(pages).forEach(function(key){
-      if(state.navFilter){
-        var hay = key.toLowerCase();
-        if(hay.indexOf(state.navFilter) === -1) return;
-      }
       var p = pages[key];
-      var s = p.path[0], pr = p.path[1], m = p.path[2], pg = p.path[3];
+      var pageHit = !f || key.toLowerCase().indexOf(f) !== -1;
+      var specList = pageHit ? p.files : p.files.filter(function(fp){ return files[fp].name.toLowerCase().indexOf(f) !== -1; });
+      if(!pageHit && !specList.length) return;
+      var s = p.path[0], pr = p.path[1], m = p.path[2];
       if(!tree[s]) tree[s] = {};
       if(!tree[s][pr]) tree[s][pr] = {};
       if(!tree[s][pr][m]) tree[s][pr][m] = [];
-      tree[s][pr][m].push({ key:key, name:pg, pass:p.pass, fail:p.fail, skip:p.skip });
+      tree[s][pr][m].push({ p:p, specs:specList, pageHit:pageHit });
     });
 
     Object.keys(tree).sort().forEach(function(site){
-      html += '<div class="nav-group"><div class="nav-group-label" data-toggle="group"><span class="caret open">▶</span>' + escHtml(site) + '</div><div class="nav-children">';
+      var siteHtml = '';
       Object.keys(tree[site]).sort().forEach(function(product){
-        html += '<div class="nav-group"><div class="nav-group-label" data-toggle="group"><span class="caret open">▶</span>' + escHtml(product) + '</div><div class="nav-children">';
+        var prodHtml = '';
         Object.keys(tree[site][product]).sort().forEach(function(module){
-          html += '<div class="nav-group"><div class="nav-group-label" data-toggle="group"><span class="caret open">▶</span>' + escHtml(module) + '</div><div class="nav-children">';
-          tree[site][product][module].forEach(function(pg){
-            var dot = pg.fail ? 'fail' : (pg.skip && !pg.pass ? 'mixed' : 'pass');
-            var active = state.route==='page' && state.pageKey === pg.key ? ' active' : '';
-            html += '<div class="nav-item' + active + '" data-nav="page" data-key="' + escHtml(pg.key) + '"><span class="dot ' + dot + '"></span><span>' + escHtml(pg.name) + '</span><span class="count">' + (pg.pass+pg.fail+pg.skip) + '</span></div>';
+          var modHtml = '';
+          tree[site][product][module].forEach(function(entry){
+            var p = entry.p;
+            var open = state.open[p.key];
+            if(open === undefined) open = (state.route !== 'overview' && state.pageKey === p.key) || (!!f && !entry.pageHit);
+            var active = state.route === 'page' && state.pageKey === p.key ? ' active' : '';
+            modHtml += '<div class="nav-item page-item' + active + '" data-nav="page" data-key="' + escHtml(p.key) + '" title="' + escHtml(p.path.join(' / ')) + '">' +
+              '<span class="caret-btn' + (open ? ' open' : '') + '" data-toggle-page="' + escHtml(p.key) + '" data-open="' + (open ? '1' : '0') + '">▶</span>' +
+              '<span class="dot ' + dotFor(p.fail, p.skip, p.pass) + '"></span><span class="nav-label">' + escHtml(p.name) + '</span>' +
+              '<span class="count">' + (p.pass + p.fail + p.skip) + '</span></div>';
+            if(open){
+              modHtml += '<div class="nav-specs">';
+              entry.specs.forEach(function(fp){
+                var fi = files[fp];
+                var sa = state.route === 'spec' && state.specKey === fp ? ' active' : '';
+                modHtml += '<div class="nav-item spec-item' + sa + '" data-nav="spec" data-key="' + escHtml(fp) + '" title="' + escHtml(fp) + '">' +
+                  '<span class="dot ' + dotFor(fi.fail, fi.skip, fi.pass) + '"></span><span class="nav-label">' + escHtml(fi.name) + '</span>' +
+                  '<span class="count">' + fi.list.length + '</span></div>';
+              });
+              modHtml += '</div>';
+            }
           });
-          html += '</div></div>';
+          prodHtml += navGroup(module, site + '/' + product + '/' + module, modHtml);
         });
-        html += '</div></div>';
+        siteHtml += navGroup(product, site + '/' + product, prodHtml);
       });
-      html += '</div></div>';
+      html += navGroup(site, site, siteHtml);
     });
     nav.innerHTML = html;
+  }
 
-    // Wire up with event delegation (avoids inline onclick escaping issues)
-    nav.querySelectorAll('[data-nav="overview"]').forEach(function(el){
-      el.addEventListener('click', function(){ location.hash = '#/overview'; });
-    });
-    nav.querySelectorAll('[data-nav="page"]').forEach(function(el){
-      el.addEventListener('click', function(){ location.hash = '#/page/' + encodeURIComponent(el.getAttribute('data-key')); });
-    });
-    nav.querySelectorAll('[data-toggle="group"]').forEach(function(el){
-      el.addEventListener('click', function(){
-        var next = el.nextElementSibling;
-        if(next) next.classList.toggle('collapsed');
-        var caret = el.querySelector('.caret');
-        if(caret) caret.classList.toggle('open');
-      });
-    });
+  byId('nav').addEventListener('click', function(e){
+    var el = e.target.closest('[data-toggle-page]');
+    if(el){
+      state.open[el.getAttribute('data-toggle-page')] = el.getAttribute('data-open') !== '1';
+      renderNav();
+      return;
+    }
+    el = e.target.closest('[data-toggle="group"]');
+    if(el){
+      var gk = el.getAttribute('data-gkey');
+      state.collapsed[gk] = !state.collapsed[gk];
+      var nx = el.nextElementSibling;
+      if(nx) nx.classList.toggle('collapsed');
+      var cr = el.querySelector('.caret');
+      if(cr) cr.classList.toggle('open');
+      return;
+    }
+    el = e.target.closest('[data-nav]');
+    if(!el) return;
+    var kind = el.getAttribute('data-nav'), target;
+    if(kind === 'overview') target = '#/overview';
+    else if(kind === 'page'){
+      var key = el.getAttribute('data-key');
+      state.open[key] = true;
+      target = '#/page/' + encodeURIComponent(key);
+    } else target = '#/spec/' + encodeURIComponent(el.getAttribute('data-key'));
+    if(location.hash === target) renderNav(); else location.hash = target;
+  });
+
+  // ---- Slowest + failed lists (computed once, only when the overview is shown) ----
+  var slowCache = null, failCache = null;
+  function isFailed(t){ return t.status !== 'Pass' && t.status !== 'Skipped'; }
+  function getSlowest(){
+    if(!slowCache){
+      slowCache = allTests.filter(function(t){ return t.duration > 0; })
+        .sort(function(a, b){ return b.duration - a.duration; }).slice(0, 10);
+    }
+    return slowCache;
+  }
+  function getFailed(){
+    if(!failCache){
+      var all = allTests.filter(isFailed);
+      all.sort(function(a, b){ return (Date.parse(b.startedAt || '') || 0) - (Date.parse(a.startedAt || '') || 0); });
+      failCache = { count:all.length, top:all.slice(0, 10) };
+    }
+    return failCache;
+  }
+  function rankRow(t, n, valHtml, tip){
+    return '<div class="rank-row" tabindex="0" data-id="' + t.id + '" title="' + escHtml(tip) + '"><span class="rank-n">' + n + '</span>' +
+      '<span class="rank-main"><span class="rank-name">' + escHtml(t.title) + '</span><span class="rank-sub">' + escHtml(t.testFile) + '</span></span>' +
+      '<span class="rank-val">' + valHtml + '</span></div>';
   }
 
   // ---- Overview page ----
+  function kpi(label, value, cls){
+    return '<div class="kpi"><div class="kpi-label">' + escHtml(label) + '</div><div class="kpi-value ' + cls + '">' + escHtml(value) + '</div></div>';
+  }
+
   function renderOverview(){
     var s = getSummary(allTests);
-    var passPct = s.total ? Math.round(s.pass/s.total*100) : 0;
-    var failPct = s.total ? Math.round(s.fail/s.total*100) : 0;
     var moduleSet = new Set();
     Object.keys(pages).forEach(function(k){ moduleSet.add(pages[k].path[2]); });
 
-    var html = '';
-    // KPI cards
-    html += '<div class="kpi-grid">';
+    var html = '<div class="kpi-grid">';
     html += kpi('Total Test Cases', s.total, '');
     html += kpi('Passed', s.pass, 'pass');
     html += kpi('Failed', s.fail, 'fail');
     html += kpi('Skipped', s.skip, 'skip');
     html += kpi('Total Modules', moduleSet.size, '');
-    html += kpi('Pass Rate', passPct + '%', 'pass');
-    html += kpi('Fail Rate', failPct + '%', 'fail');
+    html += kpi('Pass Rate', pct(s.pass, s.total) + '%', 'pass');
+    html += kpi('Fail Rate', pct(s.fail, s.total) + '%', 'fail');
     html += kpi('Last Execution', fmtDateTime(s.lastExec), '');
     html += '</div>';
 
-    // Summary chart + module list
+    html += compareHtml(Object.keys(files));
+
     html += '<div class="chart-row">';
     html += '<div class="chart-card"><h3>Pass vs Fail Summary</h3>' + donutSvg(s.pass, s.fail, s.skip) + '</div>';
-    html += '<div class="chart-card"><h3>Pages Summary</h3>';
+    html += '<div class="chart-card"><h3>Pages Summary</h3><div class="table-scroll small">';
     html += '<table style="font-size:12px" id="pagesTable"><thead><tr><th>Page</th><th>Total</th><th>Pass</th><th>Fail</th><th>Skip</th><th>Pass %</th></tr></thead><tbody>';
     Object.keys(pages).sort().forEach(function(key){
       var p = pages[key];
       var total = p.pass + p.fail + p.skip;
-      var pct = total ? Math.round(p.pass/total*100) : 0;
-      html += '<tr style="cursor:pointer" data-pgkey="' + escHtml(key) + '"><td>' + escHtml(p.name) + '</td><td>' + total + '</td><td style="color:var(--pass)">' + p.pass + '</td><td style="color:var(--fail)">' + p.fail + '</td><td style="color:var(--skip)">' + p.skip + '</td><td>' + pct + '%</td></tr>';
+      html += '<tr class="clickable" data-pgkey="' + escHtml(key) + '"><td>' + escHtml(p.name) + '</td><td>' + total + '</td><td style="color:var(--pass)">' + p.pass + '</td><td style="color:var(--fail)">' + p.fail + '</td><td style="color:var(--skip)">' + p.skip + '</td><td>' + pct(p.pass, total) + '%</td></tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></div></div></div>';
+
+    // Top 10 slowest + recent failed
+    var slow = getSlowest(), failed = getFailed();
+    html += '<div class="chart-row">';
+    html += '<div class="chart-card"><h3>Top 10 Slowest Tests</h3>';
+    if(!slow.length) html += '<div class="muted">No duration data yet.</div>';
+    slow.forEach(function(t, i){ html += rankRow(t, i + 1, fmtDur(t.duration), t.filePath); });
+    html += '</div>';
+    html += '<div class="chart-card"><h3>Recent Failed Tests <span class="count-pill">' + failed.count + ' failed</span></h3>';
+    if(!failed.top.length) html += '<div class="muted">No failed tests.</div>';
+    failed.top.forEach(function(t, i){
+      var tip = stripAnsi(t.errorMessage || 'No error message recorded.').slice(0, 500);
+      html += rankRow(t, i + 1, '<span class="status-badge fail">' + escHtml(t.status) + '</span>', tip);
+    });
     html += '</div></div>';
 
-    document.getElementById('content').innerHTML = html;
-    document.getElementById('pageTitle').textContent = 'Overview';
-    document.getElementById('breadcrumb').textContent = 'All Modules';
-
-    // Wire up page rows
-    document.querySelectorAll('#pagesTable tbody tr').forEach(function(row){
-      row.addEventListener('click', function(){ location.hash = '#/page/' + encodeURIComponent(row.getAttribute('data-pgkey')); });
-    });
+    byId('content').innerHTML = html;
+    byId('pageTitle').textContent = 'Overview';
+    byId('breadcrumb').textContent = 'All Modules';
   }
 
-  function kpi(label, value, cls){
-    return '<div class="kpi"><div class="kpi-label">' + escHtml(label) + '</div><div class="kpi-value ' + cls + '">' + escHtml(value) + '</div></div>';
-  }
-
-  // ---- Page detail ----
-  // We split rendering into two passes:
-  //   1. renderPage()        — builds the page shell (header, controls, table skeleton) ONCE.
-  //   2. renderTableOnly()   — re-renders ONLY the tbody + pagination on search/filter/page changes,
-  //                            so the search input never loses focus.
-
-  function getPageTests(){
-    return allTests.filter(function(t){ return t.pageKey === state.pageKey; });
+  // ---- Page / spec detail ----
+  // renderPage() builds the shell once; renderTableOnly() re-renders just the rows + pager
+  // on search/filter/page changes so the search box keeps focus.
+  function getScopeTests(){
+    if(state.route === 'spec') return files[state.specKey].list;
+    return pages[state.pageKey].tests;
   }
 
   function applyTestFilters(tests){
+    var q = state.search.toLowerCase();
     return tests.filter(function(t){
       if(state.filter === 'pass' && t.status !== 'Pass') return false;
-      if(state.filter === 'fail' && t.status !== 'Failed' && t.status !== 'TimedOut' && t.status !== 'Interrupted') return false;
+      if(state.filter === 'fail' && !isFailed(t)) return false;
       if(state.filter === 'skip' && t.status !== 'Skipped') return false;
-      if(state.search){
+      if(q){
         var hay = (t.title + ' ' + (t.errorMessage||'')).toLowerCase();
-        if(hay.indexOf(state.search.toLowerCase()) === -1) return false;
+        if(hay.indexOf(q) === -1) return false;
       }
       return true;
     });
   }
 
+  function pagerHtml(cur, total){
+    var nums = [], last = 0;
+    for(var i = 1; i <= total; i++){
+      if(i === 1 || i === total || (i >= cur - 2 && i <= cur + 2)){
+        if(last && i - last > 1) nums.push('gap');
+        nums.push(i); last = i;
+      }
+    }
+    var h = '<button class="page-btn" data-pg="prev"' + (cur <= 1 ? ' disabled' : '') + '>‹ Prev</button>';
+    nums.forEach(function(n){
+      h += n === 'gap' ? '<span class="muted">…</span>'
+        : '<button class="page-btn' + (n === cur ? ' active' : '') + '" data-pg="' + n + '">' + n + '</button>';
+    });
+    return h + '<button class="page-btn" data-pg="next"' + (cur >= total ? ' disabled' : '') + '>Next ›</button>';
+  }
+
   function renderTableOnly(){
-    var tests = getPageTests();
-    var filtered = applyTestFilters(tests);
+    var filtered = applyTestFilters(getScopeTests());
     var totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+    state.totalPages = totalPages;
     if(state.page > totalPages) state.page = 1;
     var start = (state.page - 1) * state.pageSize;
     var slice = filtered.slice(start, start + state.pageSize);
+    var showSpec = state.route !== 'spec';
 
-    var tbody = document.getElementById('tbody');
+    var tbody = byId('tbody');
     if(!slice.length){
-      tbody.innerHTML = '<tr><td colspan="6" class="empty">No test cases match the current filter.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="' + (showSpec ? 7 : 6) + '" class="empty">No test cases match the current filter.</td></tr>';
     } else {
       tbody.innerHTML = slice.map(function(t){
         var errCell = t.errorMessage
-          ? '<span class="err-link" data-err="' + encodeURIComponent(JSON.stringify({m:t.errorMessage,s:t.stackTrace})) + '">View Error</span>'
+          ? '<span class="err-link" data-eid="' + t.id + '">View Error</span>'
           : '<span class="muted">-</span>';
-        return '<tr><td class="test-name">' + escHtml(t.title) + '</td>' +
+        return '<tr class="clickable" tabindex="0" data-id="' + t.id + '"><td class="test-name">' + escHtml(t.title) + '</td>' +
+          (showSpec ? '<td class="spec-cell" title="' + escHtml(t.filePath) + '">' + escHtml(t.testFile) + '</td>' : '') +
           '<td><span class="status-badge ' + statusClass(t.status) + '">' + escHtml(t.status) + '</span></td>' +
           '<td>' + fmtDate(t.startedAt) + '</td>' +
           '<td>' + fmtDuration(t.duration) + '</td>' +
@@ -572,58 +789,49 @@ const JS = `
       }).join('');
     }
 
-    // Pagination
-    var pag = document.getElementById('pagination');
-    var pgHtml = '<span>Showing ' + (filtered.length ? start+1 : 0) + '-' + Math.min(start+state.pageSize, filtered.length) + ' of ' + filtered.length + '</span><div class="page-btns">';
-    pgHtml += '<button class="page-btn" data-pg="prev"' + (state.page<=1?' disabled':'') + '>‹ Prev</button>';
-    for(var i=1; i<=totalPages && i<=10; i++){
-      pgHtml += '<button class="page-btn' + (i===state.page?' active':'') + '" data-pg="' + i + '">' + i + '</button>';
-    }
-    if(totalPages > 10) pgHtml += '<span class="muted">…' + totalPages + '</span>';
-    pgHtml += '<button class="page-btn" data-pg="next"' + (state.page>=totalPages?' disabled':'') + '>Next ›</button>';
-    pgHtml += '</div>';
-    pag.innerHTML = pgHtml;
+    byId('pagination').innerHTML = '<span>Showing ' + (filtered.length ? start+1 : 0) + '-' + Math.min(start+state.pageSize, filtered.length) +
+      ' of ' + filtered.length + '</span><div class="page-btns">' + pagerHtml(state.page, totalPages) + '</div>';
+  }
 
-    // Wire up (only the elements that were just re-rendered)
-    document.querySelectorAll('.page-btn').forEach(function(b){
-      b.addEventListener('click', function(){
-        var v = b.getAttribute('data-pg');
-        if(v === 'prev') state.page = Math.max(1, state.page - 1);
-        else if(v === 'next') state.page = Math.min(totalPages, state.page + 1);
-        else state.page = parseInt(v, 10);
-        renderTableOnly();
-      });
+  function specTableHtml(p){
+    var h = '<details class="spec-list"><summary>Spec Files (' + p.files.length + ')</summary><div class="table-scroll small"><table><thead><tr>' +
+      '<th>Spec File</th><th>Total</th><th>Passed</th><th>Failed</th><th>Skipped</th><th>Pass %</th><th>Last Run</th></tr></thead><tbody>';
+    p.files.forEach(function(fp){
+      var fi = files[fp], total = fi.list.length;
+      h += '<tr class="clickable" tabindex="0" data-spec="' + escHtml(fp) + '"><td class="test-name">' + escHtml(fi.name) + '</td><td>' + total +
+        '</td><td style="color:var(--pass)">' + fi.pass + '</td><td style="color:var(--fail)">' + fi.fail +
+        '</td><td style="color:var(--skip)">' + fi.skip + '</td><td>' + pct(fi.pass, total) + '%</td><td>' + fmtDate(fi.lastRunAt) + '</td></tr>';
     });
-    document.querySelectorAll('.err-link').forEach(function(el){
-      el.addEventListener('click', function(e){
-        e.stopPropagation();
-        var d = JSON.parse(decodeURIComponent(el.getAttribute('data-err')));
-        showError(d.m, d.s);
-      });
-    });
+    return h + '</tbody></table></div></details>';
   }
 
   function renderPage(){
     var p = pages[state.pageKey];
     if(!p){ renderOverview(); return; }
-    var tests = getPageTests();
+    var isSpec = state.route === 'spec';
+    var fi = isSpec ? files[state.specKey] : null;
+    var tests = getScopeTests();
     var s = getSummary(tests);
-    var passPct = s.total ? Math.round(s.pass/s.total*100) : 0;
+    var lastRun = isSpec ? (Date.parse(fi.lastRunAt || '') || s.lastExec) : p.lastRun;
+    var title = isSpec ? fi.name : p.name;
+    var crumb = p.path.join(' / ') + (isSpec ? ' / ' + fi.name : '');
 
     var html = '';
-    // Page header
-    html += '<div class="page-head"><div><h2>' + escHtml(p.name) + '</h2><div class="muted">' + escHtml(p.path.join(' / ')) + '</div></div><div class="stats">';
+    if(isSpec) html += '<a class="back-link" href="#/page/' + encodeURIComponent(p.key) + '">‹ All ' + escHtml(p.name) + ' tests</a>';
+    html += '<div class="page-head"><div class="page-head-title"><h2>' + escHtml(title) + '</h2><div class="muted">' + escHtml(crumb) + '</div></div><div class="stats">';
     html += '<div class="stat"><span class="stat-lbl">Total</span><span class="stat-val">' + s.total + '</span></div>';
     html += '<div class="stat"><span class="stat-lbl">Passed</span><span class="stat-val" style="color:var(--pass)">' + s.pass + '</span></div>';
     html += '<div class="stat"><span class="stat-lbl">Failed</span><span class="stat-val" style="color:var(--fail)">' + s.fail + '</span></div>';
     html += '<div class="stat"><span class="stat-lbl">Skipped</span><span class="stat-val" style="color:var(--skip)">' + s.skip + '</span></div>';
-    html += '<div class="stat"><span class="stat-lbl">Pass %</span><span class="stat-val">' + passPct + '%</span></div>';
-    html += '<div class="stat"><span class="stat-lbl">Last Run</span><span class="stat-val">' + escHtml(fmtDateTime(p.lastRun)) + '</span></div>';
+    html += '<div class="stat"><span class="stat-lbl">Pass %</span><span class="stat-val">' + pct(s.pass, s.total) + '%</span></div>';
+    html += '<div class="stat"><span class="stat-lbl">Last Run</span><span class="stat-val">' + escHtml(fmtDateTime(lastRun)) + '</span></div>';
     html += '</div></div>';
 
-    // Controls
+    html += compareHtml(isSpec ? [state.specKey] : p.files);
+    if(!isSpec) html += specTableHtml(p);
+
     html += '<div class="controls">';
-    html += '<input type="text" id="testSearch" placeholder="Search test case…" value="' + escHtml(state.search) + '" autocomplete="off" />';
+    html += '<input type="text" id="testSearch" placeholder="' + (isSpec ? 'Search in ' + escHtml(fi.name) + '…' : 'Search test case…') + '" value="' + escHtml(state.search) + '" autocomplete="off" />';
     html += '<div class="btn-group">';
     html += '<button class="btn-filter' + (state.filter==='all'?' active':'') + '" data-f="all">All</button>';
     html += '<button class="btn-filter' + (state.filter==='pass'?' active':'') + '" data-f="pass">Pass</button>';
@@ -631,56 +839,64 @@ const JS = `
     html += '<button class="btn-filter' + (state.filter==='skip'?' active':'') + '" data-f="skip">Skipped</button>';
     html += '</div>';
     html += '<button class="btn" id="exportCsv">Export CSV</button>';
+    html += '<button class="btn" id="exportXlsx">Export Excel</button>';
     html += '</div>';
 
-    // Table skeleton (tbody + pagination filled by renderTableOnly)
-    html += '<div class="table-wrap"><table><thead><tr><th>Test Case</th><th>Status</th><th>Last Run</th><th>Duration</th><th>Retries</th><th>Error</th></tr></thead><tbody id="tbody"></tbody></table>';
+    html += '<div class="table-wrap"><div class="table-scroll"><table><thead><tr><th>Test Case</th>' + (isSpec ? '' : '<th>Spec File</th>') +
+      '<th>Status</th><th>Last Run</th><th>Duration</th><th>Retries</th><th>Error</th></tr></thead><tbody id="tbody"></tbody></table></div>';
     html += '<div class="pagination" id="pagination"></div></div>';
 
-    document.getElementById('content').innerHTML = html;
-    document.getElementById('pageTitle').textContent = p.name;
-    document.getElementById('breadcrumb').textContent = p.path.join(' / ');
-
-    // Fill the table (does NOT touch the search input)
+    byId('content').innerHTML = html;
+    byId('pageTitle').textContent = title;
+    byId('breadcrumb').textContent = crumb;
     renderTableOnly();
-
-    // Wire up controls ONCE — these elements are not re-rendered by renderTableOnly()
-    var searchInput = document.getElementById('testSearch');
-    searchInput.addEventListener('input', function(e){
-      state.search = e.target.value;
-      state.page = 1;
-      renderTableOnly();   // only re-render the table, keep focus in the input
-    });
-    // Restore focus after any re-render of the shell (e.g. filter button clicks call renderPage)
-    searchInput.focus();
-
-    document.querySelectorAll('.btn-filter').forEach(function(b){
-      b.addEventListener('click', function(){
-        state.filter = b.getAttribute('data-f');
-        state.page = 1;
-        // Update active button visually without full shell rebuild
-        document.querySelectorAll('.btn-filter').forEach(function(x){ x.classList.remove('active'); });
-        b.classList.add('active');
-        renderTableOnly();
-      });
-    });
-
-    document.getElementById('exportCsv').addEventListener('click', function(){
-      var filtered = applyTestFilters(getPageTests());
-      exportCsv(filtered);
-    });
+    byId('testSearch').focus();
   }
 
-  // ---- Error modal ----
-  var modal = document.getElementById('errorModal');
-  document.getElementById('modalClose').addEventListener('click', function(){ modal.classList.remove('open'); });
+  // ---- Error modal (kept) ----
+  var modal = byId('errorModal');
+  byId('modalClose').addEventListener('click', function(){ modal.classList.remove('open'); });
   modal.addEventListener('click', function(e){ if(e.target === modal) modal.classList.remove('open'); });
   function showError(msg, stack){
-    document.getElementById('errorContent').textContent = (msg||'') + (stack ? '\\n\\n--- Stack Trace ---\\n' + stack : '');
+    byId('errorContent').textContent = (msg||'') + (stack ? '\\n\\n--- Stack Trace ---\\n' + stack : '');
     modal.classList.add('open');
   }
 
-  // ---- CSV export ----
+  // ---- Test case detail drawer ----
+  var drawer = byId('drawer'), drawerOverlay = byId('drawerOverlay');
+  function closeDrawer(){
+    drawer.classList.remove('open'); drawerOverlay.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+  }
+  function drawerRow(k, v){ return '<div class="d-row"><span class="d-k">' + k + '</span><span class="d-v">' + v + '</span></div>'; }
+  function openDrawer(id){
+    var t = allTests[id];
+    if(!t) return;
+    var file = t.filePath.split('/').pop();
+    var html = drawerRow('Test Name', escHtml(t.title)) +
+      drawerRow('Spec File', escHtml(file) + '<div class="muted">' + escHtml(t.filePath) + '</div>') +
+      drawerRow('Status', '<span class="status-badge ' + statusClass(t.status) + '">' + escHtml(t.status) + '</span>') +
+      drawerRow('Duration', t.duration ? fmtDur(t.duration) : '-') +
+      drawerRow('Retry Count', String(t.retries || 0)) +
+      drawerRow('Last Run Time', escHtml(t.startedAt ? new Date(t.startedAt).toLocaleString() : '-')) +
+      '<div class="d-k">Error Message</div><pre class="d-pre" id="dErr"></pre>' +
+      '<div class="d-k">Stack Trace</div><pre class="d-pre" id="dStack"></pre>';
+    byId('drawerBody').innerHTML = html;
+    byId('dErr').textContent = stripAnsi(t.errorMessage) || 'No error recorded.';
+    byId('dStack').textContent = stripAnsi(t.stackTrace) || 'No stack trace recorded.';
+    drawer.classList.add('open'); drawerOverlay.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    byId('drawerClose').focus();
+  }
+  byId('drawerClose').addEventListener('click', closeDrawer);
+  drawerOverlay.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ closeDrawer(); modal.classList.remove('open'); }
+  });
+
+  // ---- Exports ----
+  var EXPORT_HEAD = ['Site','Product','Module','Page','Test File','Test Case','Status','Duration(ms)','Started At','Retries','Error'];
+
   function exportCsv(tests){
     var headers = ['Site','Product','Module','Page','Test File','Test Case','Status','Duration(ms)','Started At','Error'];
     var rows = tests.map(function(t){
@@ -688,11 +904,169 @@ const JS = `
     });
     function csvEsc(v){ v = String(v==null?'':v).replace(/"/g,'""'); return /[",\\n]/.test(v) ? '"'+v+'"' : v; }
     var csv = headers.map(csvEsc).join(',') + '\\n' + rows.map(function(r){ return r.map(csvEsc).join(','); }).join('\\n');
-    var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    download(new Blob([csv], {type:'text/csv;charset=utf-8;'}), 'master-report.csv');
+  }
+
+  function download(blob, name){
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'master-report.csv'; a.click();
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 500);
   }
+
+  // Minimal .xlsx writer: a stored (uncompressed) zip of the SpreadsheetML parts. No library.
+  var crcTable = null;
+  function crc32(b){
+    if(!crcTable){
+      crcTable = new Uint32Array(256);
+      for(var n = 0; n < 256; n++){
+        var k = n;
+        for(var j = 0; j < 8; j++) k = (k & 1) ? (0xEDB88320 ^ (k >>> 1)) : (k >>> 1);
+        crcTable[n] = k >>> 0;
+      }
+    }
+    var c = 0xFFFFFFFF;
+    for(var i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function zipStore(entries, mime){
+    var enc = new TextEncoder(), chunks = [], central = [], offset = 0;
+    entries.forEach(function(e){
+      var name = enc.encode(e.name), data = enc.encode(e.text);
+      var crc = crc32(data), size = data.length;
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      chunks.push(new Uint8Array(lh.buffer), name, data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true);
+      ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + size;
+    });
+    var cdSize = 0;
+    central.forEach(function(c){ cdSize += c.length; });
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(4, 0, true); end.setUint16(6, 0, true);
+    end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true); end.setUint16(20, 0, true);
+    return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]), {type:mime});
+  }
+
+  function xe(v){
+    var s = String(v == null ? '' : v).slice(0, 32000), o = '';
+    for(var i = 0; i < s.length; i++){
+      var c = s.charCodeAt(i);
+      if(c < 32 && c !== 9 && c !== 10 && c !== 13) continue;
+      var ch = s.charAt(i);
+      o += ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : ch;
+    }
+    return o;
+  }
+  function cellText(ref, text, style){
+    return '<c r="' + ref + '" t="inlineStr" s="' + style + '"><is><t xml:space="preserve">' + xe(text) + '</t></is></c>';
+  }
+  function cellNum(ref, n){ return '<c r="' + ref + '"><v>' + (Number(n) || 0) + '</v></c>'; }
+
+  function exportXlsx(tests, scopeName){
+    var cols = EXPORT_HEAD.length;
+    var rows = '<row r="1">' + EXPORT_HEAD.map(function(h, i){ return cellText(String.fromCharCode(65 + i) + '1', h, 1); }).join('') + '</row>';
+    tests.forEach(function(t, idx){
+      var r = idx + 2, st = statusClass(t.status) === 'pass' ? 2 : statusClass(t.status) === 'skip' ? 4 : 3;
+      rows += '<row r="' + r + '">' +
+        cellText('A' + r, t.site, 0) + cellText('B' + r, t.product, 0) + cellText('C' + r, t.module, 0) + cellText('D' + r, t.page, 0) +
+        cellText('E' + r, t.testFile, 0) + cellText('F' + r, t.title, 0) + cellText('G' + r, t.status, st) + cellNum('H' + r, t.duration) +
+        cellText('I' + r, t.startedAt, 0) + cellNum('J' + r, t.retries) + cellText('K' + r, stripAnsi(t.errorMessage), 0) + '</row>';
+    });
+    var widths = [16, 16, 16, 18, 26, 50, 12, 14, 26, 9, 60];
+    var colsXml = '<cols>' + widths.map(function(w, i){ return '<col min="' + (i+1) + '" max="' + (i+1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>';
+    var NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    var REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' + NS + '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      colsXml + '<sheetData>' + rows + '</sheetData><autoFilter ref="A1:' + String.fromCharCode(64 + cols) + (tests.length + 1) + '"/></worksheet>';
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="' + NS + '">' +
+      '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+      '<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>' +
+      '<xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"/>' +
+      '<xf numFmtId="0" fontId="0" fillId="5" borderId="0" xfId="0" applyFill="1"/></cellXfs></styleSheet>';
+    var entries = [
+      { name:'[Content_Types].xml', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { name:'_rels/.rels', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name:'xl/workbook.xml', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="' + NS + '" xmlns:r="' + REL + '"><sheets><sheet name="Test Cases" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name:'xl/_rels/workbook.xml.rels', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + REL + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>' },
+      { name:'xl/styles.xml', text:styles },
+      { name:'xl/worksheets/sheet1.xml', text:sheet }
+    ];
+    var safe = String(scopeName || 'report').replace(/[^A-Za-z0-9_-]+/g, '_');
+    download(zipStore(entries, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), 'master-report-' + safe + '.xlsx');
+  }
+
+  // ---- Delegated events for the content area (attached once) ----
+  var content = byId('content');
+  function go(hash){ location.hash = hash; }
+
+  content.addEventListener('click', function(e){
+    var t = e.target, el;
+    if((el = t.closest('.err-link'))){
+      var et = allTests[+el.getAttribute('data-eid')];
+      if(et) showError(et.errorMessage, et.stackTrace);
+      return;
+    }
+    if((el = t.closest('[data-pg]'))){
+      var v = el.getAttribute('data-pg');
+      if(v === 'prev') state.page = Math.max(1, state.page - 1);
+      else if(v === 'next') state.page = Math.min(state.totalPages, state.page + 1);
+      else state.page = parseInt(v, 10);
+      renderTableOnly();
+      return;
+    }
+    if((el = t.closest('.btn-filter'))){
+      state.filter = el.getAttribute('data-f');
+      state.page = 1;
+      content.querySelectorAll('.btn-filter').forEach(function(x){ x.classList.remove('active'); });
+      el.classList.add('active');
+      renderTableOnly();
+      return;
+    }
+    if(t.closest('#exportCsv')){ exportCsv(applyTestFilters(getScopeTests())); return; }
+    if(t.closest('#exportXlsx')){
+      exportXlsx(applyTestFilters(getScopeTests()), state.route === 'spec' ? files[state.specKey].name : pages[state.pageKey].name);
+      return;
+    }
+    if((el = t.closest('[data-spec]'))){
+      state.open[state.pageKey] = true;
+      go('#/spec/' + encodeURIComponent(el.getAttribute('data-spec')));
+      return;
+    }
+    if((el = t.closest('[data-pgkey]'))){ go('#/page/' + encodeURIComponent(el.getAttribute('data-pgkey'))); return; }
+    if((el = t.closest('[data-id]'))){ openDrawer(+el.getAttribute('data-id')); }
+  });
+  content.addEventListener('keydown', function(e){
+    if(e.key !== 'Enter') return;
+    var el = e.target.closest('[data-id], [data-spec]');
+    if(el) el.click();
+  });
+  content.addEventListener('input', function(e){
+    if(e.target.id === 'testSearch'){
+      state.search = e.target.value;
+      state.page = 1;
+      renderTableOnly();
+    }
+  });
 
   // ---- Render dispatcher ----
   function render(){
@@ -703,6 +1077,6 @@ const JS = `
 
   // ---- Init ----
   parseHash();
-  render();
+  renderWithLoader();
 })();
 `;

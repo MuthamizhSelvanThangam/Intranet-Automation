@@ -181,7 +181,7 @@ function main(): void {
     }
 
     if (incoming.length) {
-      mergeRun(store, incoming);
+      mergeRun(store, incoming, false);
       totalImported += incoming.length;
       console.log(`[migrate] Imported ${incoming.length} test(s) from "${src.label}" (skipped ${tests.length - incoming.length})`);
     } else {

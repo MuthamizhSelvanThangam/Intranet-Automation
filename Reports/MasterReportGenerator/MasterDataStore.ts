@@ -75,6 +75,18 @@ export interface StoredTest {
   retries?: number;
 }
 
+/** Lightweight per-spec-file result snapshot (one per run that touched the file). */
+export interface RunSnapshot {
+  at: string;                // ISO
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+}
+
+/** Max snapshots kept per spec file — keeps the store small and the report fast. */
+export const MAX_HISTORY = 10;
+
 export interface StoredFile {
   filePath: string;          // relative to project root, POSIX separators
   segments: string[];        // full folder path + spec name (no extension)
@@ -84,6 +96,7 @@ export interface StoredFile {
   page: string;
   testFile: string;
   lastRunAt: string;         // ISO timestamp of the last run that touched this file
+  history?: RunSnapshot[];   // oldest -> newest, capped at MAX_HISTORY
   tests: Record<string, StoredTest>;
 }
 
@@ -316,7 +329,23 @@ export interface IncomingTest {
  * After merging, callers should invoke `pruneMissingFiles` to drop entries
  * for spec files that were deleted from the project.
  */
-export function mergeRun(store: MasterStore, incoming: IncomingTest[]): MasterStore {
+function snapshotOf(tests: Record<string, StoredTest>, at: string): RunSnapshot {
+  let passed = 0, failed = 0, skipped = 0, total = 0;
+  for (const t of Object.values(tests)) {
+    total++;
+    if (t.status === 'Pass') passed++;
+    else if (t.status === 'Skipped') skipped++;
+    else failed++;
+  }
+  return { at, total, passed, failed, skipped };
+}
+
+/**
+ * `recordHistory` appends a per-file RunSnapshot (capped at MAX_HISTORY). The
+ * file's previous state seeds the history the first time, so a comparison is
+ * available from the very next run. Bulk imports (MigrateToMaster) pass false.
+ */
+export function mergeRun(store: MasterStore, incoming: IncomingTest[], recordHistory = true): MasterStore {
   // Group incoming tests by their canonical file path.
   const byFile = new Map<string, { tests: IncomingTest[]; hierarchy: HierarchySegments }>();
   for (const t of incoming) {
@@ -343,6 +372,16 @@ export function mergeRun(store: MasterStore, incoming: IncomingTest[]): MasterSt
       };
     }
 
+    const prevFile = store.files[filePath];
+    let history: RunSnapshot[] = prevFile?.history ? prevFile.history.slice() : [];
+    if (recordHistory) {
+      if (!history.length && prevFile && Object.keys(prevFile.tests).length) {
+        history.push(snapshotOf(prevFile.tests, prevFile.lastRunAt));
+      }
+      history.push(snapshotOf(testsRecord, now));
+      if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+    }
+
     store.files[filePath] = {
       filePath,
       segments: hierarchy.segments,
@@ -352,6 +391,7 @@ export function mergeRun(store: MasterStore, incoming: IncomingTest[]): MasterSt
       page: hierarchy.page,
       testFile: hierarchy.testFile,
       lastRunAt: now,
+      history: history.length ? history : undefined,
       tests: testsRecord
     };
   }
