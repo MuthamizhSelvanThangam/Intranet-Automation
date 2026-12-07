@@ -56,7 +56,7 @@ export default defineConfig({
     ['html', { outputFolder: 'Reports/GeneratedReports/JsonReport/html', open: 'never' }],
     ['json', {outputFile: 'Reports/GeneratedReports/JsonReport/report.json'}],
     // [path.resolve(ROOT, 'Reports', 'ExcelReportGenerator', 'ExcelReporter.ts')],
-    // [path.resolve(ROOT, 'Reports', 'MasterReportGenerator', 'MasterReporter.ts')]
+    [path.resolve(ROOT, 'Reports', 'MasterReportGenerator', 'MasterReporter.ts')]
   ],
 
 

@@ -43,6 +43,67 @@ test.afterAll(async () => {
 
 
 
+test('TC_Verify_Default_DateRange_Applied_On_CreatedOn_Filter', async ({ }) => {
+
+ 
+ 
+     await setup.functions.clickAndWait(setup.thisPageFilter.filterBtn);
+ 
+     const ActualRange = await setup.thisPageFilter.SelectRange.nth(0).inputValue();
+ 
+     await setup.functions.clickAndWait(setup.thisPageFilter.closeMoreFilterDialog.first());
+ 
+     await setup.functions.waitForProcessing();
+ 
+     // Calculate expected date range
+     const today = new Date();
+ 
+    const rangeStart = new Date();
+    rangeStart.setDate(rangeStart.getDate() - 29);
+    rangeStart.setHours(0, 0, 0, 0);
+ 
+     const rangeEnd = new Date(today);
+     rangeEnd.setHours(23, 59, 59, 999);
+ 
+     const ExpectedRange = `${await setup.functions.siteDateFormat(rangeStart)} - ${await setup.functions.siteDateFormat(rangeEnd)}`;
+ 
+     if (ExpectedRange != ActualRange) {
+         console.log(
+             `Created On field | Expected Range: ${ExpectedRange} Actual Range: ${ActualRange}`
+         );
+     }
+ 
+     expect(ExpectedRange).toBe(ActualRange);
+ 
+     const allDates: string[] = [];
+ 
+     // Collect all values from Created On column
+     await setup.functions.dataContainsInColumn(7, allDates);
+ 
+ 
+ 
+     if (allDates.length >= 0) {
+ 
+         // Validate all records
+         for (const dateValue of allDates) {
+ 
+             const actualDate = new Date(dateValue);
+ 
+             const isWithinRange = actualDate.getTime() >= rangeStart.getTime() && actualDate.getTime() <= rangeEnd.getTime();
+ 
+             expect(isWithinRange, `Expected Range: ${rangeStart.toLocaleString()} - ${rangeEnd.toLocaleString()}| Actual Date: ${actualDate.toLocaleString()}`).toBeTruthy();
+         }
+ 
+         console.log(`Successfully validated the Last 30 Days filter`);
+ 
+     }
+     else {
+         console.log('No Records found')
+     }
+
+
+});
+
 
 test('TC_Verify_CreatedOn_Range_Today', async ({ }) => {
 
