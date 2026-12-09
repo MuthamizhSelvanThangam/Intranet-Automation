@@ -3,8 +3,8 @@ import { Page, Locator, expect } from "@playwright/test";
 /**
  * Other.ts
  * ----------------------------------------------------------------------------
- * Orders page locators — BoldBI / BoldReports "btn&more.ts" conventions.
- * Fake locators are marked with TODO — replace after inspecting the live DOM.
+ * Orders page locators â€” BoldBI / BoldReports "btn&more.ts" conventions.
+ * Fake locators are marked with TODO â€” replace after inspecting the live DOM.
  *
  * Columns (1-based):
  *   1 Order ID (link)          2 Amount                 3 Payment Received
@@ -82,10 +82,23 @@ export class ThisPageLocators {
     readonly SummaryPaginationLast: Locator;
     readonly SummaryPaginationCurrentPage: Locator;
 
+    // ---- Dialog-scoped locators for the Revenue Range / Purchase Type / Quarter / Month tests.
+    //      TODO verify every selector below on the live DOM ----
+    readonly SummaryDialog: Locator;                // root of the "Orders Revenue Summary" dialog
+    readonly SummaryDialogRangeInput: Locator;      // Revenue Range input INSIDE the dialog
+    readonly SummaryPurchaseTypeSelect: Locator;    // Purchase Type multi-select (checkbox list)
+    readonly SummaryPeriodSelect: Locator;          // Quarter (Quarterly view) / Month (Yearly view) multi-select
+    readonly SummaryDropdownItems: Locator;         // items of the currently OPEN multi-select popup
+    readonly SummaryCRFInfoIcon: Locator;           // (i) icon next to the "C/R/F Amount" column header
+    readonly SummaryInfoTooltip: Locator;           // tooltip shown by that (i) icon
+
+
+    
+
 
     constructor(public page: Page) {
 
-        // Excel Export — same id pattern BoldBI / BoldReports use
+        // Excel Export â€” same id pattern BoldBI / BoldReports use
         this.excelExportBtn = page.locator('//*[@id="gridcollection_excelexport"]/span[2]').nth(0) // Excel button
 
         this.InfoIcon = page.locator('.info-icon, i[class*="info"], [title="Info"]').nth(0)   // TODO verify on live DOM
@@ -99,7 +112,7 @@ export class ThisPageLocators {
         this.recordTotal = page.locator('#record-total').nth(0)
         this.isNoRecord = page.locator('.e-emptyrow').nth(0)
 
-        // ---- Summary cards — TODO verify selectors on live DOM ----
+        // ---- Summary cards â€” TODO verify selectors on live DOM ----
         this.TotalPositiveOrdersCard = page.locator('.summary-card').nth(0)
         this.NetAmountCard = page.locator('.summary-card').nth(1)
         this.PaymentReceivedCard = page.locator('.summary-card').nth(2)
@@ -108,14 +121,14 @@ export class ThisPageLocators {
         this.ReturnedAmountCard = page.locator('.summary-card').nth(5)
         this.FailureAmountCard = page.locator('.summary-card').nth(6)
 
-        // ---- Link columns (BoldBI btn&more style) — TODO verify ----
+        // ---- Link columns (BoldBI btn&more style) â€” TODO verify ----
         this.OrderIDColumnLink = page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[1]/a')
         this.CustomerIDColumnLink = page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[12]/a')
         this.CustomerNameColumnLink = page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[13]/a')
         this.CompanyColumnLink = page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[14]/a')
         this.KnownCompanyColumnLink = page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[15]/a')
 
-        // ---- Orders Revenue Summary dialog — TODO verify selectors on live DOM ----
+        // ---- Orders Revenue Summary dialog â€” TODO verify selectors on live DOM ----
         this.ViewOrdersSummaryBtn = page.getByText('View Orders Summary', { exact: true }).nth(0)
         this.SummaryDialogTitle = page.getByText('Orders Revenue Summary', { exact: true }).nth(0)
         this.SummaryDialogCloseBtn = page.locator('.e-dlg-closeicon-btn').nth(0)
@@ -134,11 +147,11 @@ export class ThisPageLocators {
         this.SummaryRevenueRangeCalendar = page.locator('.e-range-icon').nth(0)
 
         // Purchase Type dropdown + mode-specific dropdowns
-        this.SummaryPurchaseTypeDropdown = page.locator('.e-multi-select-wrapper, .e-ddl').nth(0)   // TODO verify
-        this.SummaryQuarterDropdown = page.locator('.e-multiselect, .e-ddl').nth(1)                 // TODO verify
-        this.SummaryMonthDropdown = page.locator('.e-multiselect, .e-ddl').nth(2)                   // TODO verify
+        this.SummaryPurchaseTypeDropdown = page.locator('//*[@id="purchaseTypeContainer"]/div/div').nth(0);
+        this.SummaryQuarterDropdown = page.locator('.//*[@id="quarterContainer"]/div').nth(0);        
+        this.SummaryMonthDropdown = page.locator('//*[@id="monthContainer"]/div').nth(0);
 
-        // Dialog summary cards (7) — TODO verify: cards inside the dialog
+        // Dialog summary cards (7) â€” TODO verify: cards inside the dialog
         this.SummaryCardTotalAmount = page.getByText('Total Amount', { exact: true }).nth(0)
         this.SummaryCardNetAmount = page.getByText('Net Amount', { exact: true }).nth(0)
         this.SummaryCardReceivedPayment = page.getByText('Received Payment', { exact: true }).nth(0)
@@ -168,6 +181,15 @@ export class ThisPageLocators {
         this.SummaryPaginationFirst = page.locator('.e-dlg-content [aria-label="Go to first page"], .e-dlg-content .e-firstpage').first()
         this.SummaryPaginationLast = page.locator('.e-dlg-content [aria-label="Go to last page"], .e-dlg-content .e-lastpage').first()
         this.SummaryPaginationCurrentPage = page.locator('.e-dlg-content .e-currentitem, .e-dlg-content .e-numericcontainer').first()
+
+        // ---- Dialog-scoped locators - TODO verify on live DOM ----
+        this.SummaryDialog = page.locator('.e-dialog').filter({ hasText: 'Orders Revenue Summary' }).first()
+        this.SummaryDialogRangeInput = this.SummaryDialog.locator('#rangePicker').nth(2)
+        this.SummaryPurchaseTypeSelect = this.SummaryDialog.locator('//*[@id="purchaseTypeContainer"]/div/div').nth(0)   // TODO verify
+        this.SummaryPeriodSelect = this.SummaryDialog.locator('.e-multiselect').nth(1)         // TODO verify (Quarterly / Yearly view only)
+        this.SummaryDropdownItems = page.locator('.e-popup-open').nth(1)            // TODO verify
+        this.SummaryCRFInfoIcon = this.SummaryDialog.locator('th', { hasText: 'C/R/F Amount' }).locator('i, svg, .e-icons, [class*="info"]').first() // TODO verify
+        this.SummaryInfoTooltip = page.locator('.e-tooltip-wrap, [role="tooltip"], .MuiTooltip-tooltip').first()                                 // TODO verify
     }
 
 

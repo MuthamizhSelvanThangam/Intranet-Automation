@@ -34,6 +34,7 @@ export class ThisPageFilter {
     readonly defaultRangeSet: Locator;
     readonly SetLastYearCheckbox: Locator;
     readonly applyBtn: Locator;
+    
 
 
     constructor(public page: Page) {

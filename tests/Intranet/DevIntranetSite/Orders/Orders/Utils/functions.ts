@@ -1,4 +1,4 @@
-import { Page, Locator, expect } from "@playwright/test";
+import { Page, Locator, expect, test } from "@playwright/test";
 import { CommonFunctions } from '../../../../../../Common/CommonFunctions/commonFunctions';
 import { CommonPaginationLocators } from '../../../../../../Common/CommonLocators/paginationLocators';
 import { GridLocators } from '../../../../../../Common/CommonLocators/gridLocators';
@@ -6,12 +6,27 @@ import { ThisPageFilter } from '../helpers/Filter';
 import { ThisPageLocators } from '../helpers/Other';
 import { PageActions } from '../../../../../../Common/PageActions';
 
+export type SummaryView = 'Monthly' | 'Quarterly' | 'Yearly';
+export type SummaryTab = 'All' | 'Syncfusion' | 'Bold BI' | 'Bold Reports' | 'Bold Sign' | 'Bold Desk' | 'Code Studio';
+
+/** Revenue Range of the summary dialog. Monthly uses all four fields; Quarterly / Yearly use only the years. */
+export interface SummaryRange { fromYear: number; fromMonth: number; toYear: number; toMonth: number; }
+
+/** Whole summary table (every page): headers + data rows (cell text). */
+export interface SummaryTable { headers: string[]; rows: string[][]; totalItems: number | null; }
+
+/** The 7 amount cards of the summary dialog. */
+export interface SummaryCards { total: number; net: number; received: number; negative: number; cancelled: number; returned: number; failure: number; }
+
+export const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 /**
  * functions.ts
  * ----------------------------------------------------------------------------
  * PAGE-SPECIFIC utility methods ONLY. Generic helpers (dataContainsInColumn,
  * clickAndWait, waitForProcessing ...) already live in
- * Common/CommonFunctions — never duplicate them here.
+ * Common/CommonFunctions Ã¢â‚¬â€ never duplicate them here.
  *
  * Methods:
  *   openFiltersDialog() / closeFiltersDialog() / applyFilters() / cancelFilters()
@@ -43,7 +58,7 @@ export class ThisPageFunctions extends PageActions {
 
 
 
-    /** Close any open dialog (X icon) — safe no-op when none is open. */
+    /** Close any open dialog (X icon) Ã¢â‚¬â€ safe no-op when none is open. */
     async closeAnyDialog(): Promise<void> {
         const closeBtn = this.page.locator('.e-dlg-content:visible .e-icon-dlg-close').first();
         if (await closeBtn.isVisible().catch(() => false)) {
@@ -89,7 +104,7 @@ export class ThisPageFunctions extends PageActions {
     }
 
     /**
-     * APPLY the More Filter dialog via the Apply button (Orders-specific —
+     * APPLY the More Filter dialog via the Apply button (Orders-specific Ã¢â‚¬â€
      * unlike BoldBI, the X icon here discards; only Apply commits the filters).
      */
     async applyFiltersDialog(): Promise<void> {
@@ -103,8 +118,8 @@ export class ThisPageFunctions extends PageActions {
     }
 
     // ------------------------------------------------------------------
-    // ORDERED ON — date range + presets + Set Last Year
-    // (applied via the Apply button — Orders dialog behaviour)
+    // ORDERED ON Ã¢â‚¬â€ date range + presets + Set Last Year
+    // (applied via the Apply button Ã¢â‚¬â€ Orders dialog behaviour)
     // ------------------------------------------------------------------
 
     /** Current text of the Ordered On range input, e.g. "11/1/2021 - 11/30/2021". */
@@ -139,12 +154,12 @@ export class ThisPageFunctions extends PageActions {
     // ------------------------------------------------------------------
 
     // ------------------------------------------------------------------
-    // DROPDOWN FILTERS — BoldBI Tenants logic (nthFilter-based)
+    // DROPDOWN FILTERS Ã¢â‚¬â€ BoldBI Tenants logic (nthFilter-based)
     // ------------------------------------------------------------------
 
     /**
      * Open a filter dialog, fetch its dropdown options, close dialog.
-     * (BoldBI fetchFilterOptions — verbatim logic.)
+     * (BoldBI fetchFilterOptions Ã¢â‚¬â€ verbatim logic.)
      */
     async fetchFilterOptions(nthFilter: number): Promise<string[]> {
 
@@ -186,7 +201,7 @@ export class ThisPageFunctions extends PageActions {
     }
 
     /**
-     * Apply dropdown filter (BoldBI applyDropdownFilter — verbatim logic):
+     * Apply dropdown filter (BoldBI applyDropdownFilter Ã¢â‚¬â€ verbatim logic):
      * open dialog -> hover the filter row -> clear any previous selection ->
      * open the dropdown -> pick the option by exact text -> close (applies).
      */
@@ -277,7 +292,7 @@ export class ThisPageFunctions extends PageActions {
     }
 
     /**
-     * FULL OPTION SWEEP — BoldBI FilterValidation logic:
+     * FULL OPTION SWEEP Ã¢â‚¬â€ BoldBI FilterValidation logic:
      * capture the full dataset once, then for EVERY option (slice(1) drops
      * the placeholder): navigate to first page, calculate the expected
      * count, apply the filter, verify every row's column value equals the
@@ -337,58 +352,116 @@ export class ThisPageFunctions extends PageActions {
         ColumnNo: number,
     ): Promise<{ option: string; rows: number; matched: boolean }[]> {
 
-        // Get full dataset BEFORE any filter (BoldBI rule 1)
+        // Grid cells can hold several lines - only the first line is the value.
+        const clean = (records: string[]) => records.map(value => value.split('\n')[0].trim());
+
+        // grid-column text for an option (Purchase Type special case)
+        const expectedValueFor = (option: string): string =>
+            filterName === 'Purchase Type'
+                ? (option === 'Primary' ? 'No' : option === 'Renewal' ? 'Yes' : option)
+                : option;
+
         const allRecords: string[] = [];
+
+        // Collect complete dataset
         await this.dataContainsInColumn(ColumnNo, allRecords);
 
+        // Fail if grid has no data
+        expect(
+            allRecords.length,
+            'No records available in grid before filter validation.'
+        ).toBeGreaterThan(0);
 
-        // Fetch dropdown values
+        const sourceRecords = clean(allRecords);
+
+        // Get dropdown options
         const options = await this.fetchFilterOptions(nthFilter);
         expect(options.length, `${filterName} dropdown must list options`).toBeGreaterThan(0);
 
+        // Skip first option ("All")
+        const filterOptions = options.slice(1);
+
         const results: { option: string; rows: number; matched: boolean }[] = [];
 
-        // Validate each dropdown option (slice(1) drops the placeholder)
-        for (const currentOption of options.slice(1)) {
+        for (const currentOption of filterOptions) {
 
-            // grid-column text for this option (Purchase Type special case)
-            const expectedValue = filterName === 'Purchase Type'
-                ? (currentOption === 'Primary' ? 'No' : currentOption === 'Renewal' ? 'Yes' : currentOption)
-                : currentOption;
+            const expectedValue = expectedValueFor(currentOption);
 
-            await this.navigateToFirstPage();
-            await this.navigateToFirstPage();
-        await this.page.waitForTimeout(3000);
+            const expectedCount =
+                sourceRecords.filter(value => value === expectedValue).length;
 
-            // Calculate expected count from the unfiltered dataset
-            const expectedCount = allRecords.filter(
-                value => value.split('\n')[0].trim() === expectedValue
-            ).length;
+            // Skip options that have no data in source dataset
+            if (expectedCount === 0) {
 
-            // Apply filter
-            await this.applyDropdownFilter(nthFilter, currentOption);
+                console.log(
+                    `Skipping Filter : ${currentOption} | Reason : No records available in source data`
+                );
 
-            // Get filtered data
-            const filteredRecords: string[] = [];
-            await this.dataContainsInColumn(ColumnNo, filteredRecords);
+                continue;
+            }
 
-            // Validate values
-            for (const value of filteredRecords) {
-                const clean = value.split('\n')[0].trim();
-                if (clean !== expectedValue) {
-                    console.log(`Selected Filter: "${currentOption}" | Expected Value: "${expectedValue}" | Actual Value: "${clean}"`);
+            await test.step(`Validate ${filterName} Filter : ${currentOption}`, async () => {
+
+                await this.navigateToFirstPage();
+                await this.navigateToFirstPage();
+                await this.page.waitForTimeout(3000);
+
+                // Apply filter
+                await this.applyDropdownFilter(nthFilter, currentOption);
+
+                const rawFilteredRecords: string[] = [];
+
+                // Collect filtered data
+                await this.dataContainsInColumn(ColumnNo, rawFilteredRecords);
+
+                const filteredRecords = clean(rawFilteredRecords);
+
+                // Expected data exists but filter returned no rows
+                if (filteredRecords.length === 0) {
+
+                    throw new Error(
+                        [
+                            `Filter Validation Failed`,
+                            `Filter          : ${filterName}`,
+                            `Selected Filter : ${currentOption}`,
+                            `Expected Count  : ${expectedCount}`,
+                            `Actual Count    : 0`,
+                            `Reason          : No records displayed after applying filter although matching records exist.`
+                        ].join('\n')
+                    );
                 }
-                expect(clean, `[${filterName}="${currentOption}"] every row's column ${ColumnNo} must equal "${expectedValue}"`).toBe(expectedValue);
-            }
 
-            // Validate count
-            if (filteredRecords.length !== expectedCount) {
-                console.log(`Selected Filter: "${currentOption}" | Expected Count: ${expectedCount} | Actual Count: ${filteredRecords.length}`);
-            }
-            expect(filteredRecords.length, `[${filterName}="${currentOption}"] row count must match the unfiltered dataset`).toBe(expectedCount);
+                // Validate every returned record
+                const invalidRecord = filteredRecords.find(value => value !== expectedValue);
 
-            results.push({ option: currentOption, rows: filteredRecords.length, matched: true });
+                if (invalidRecord !== undefined) {
+
+                    throw new Error(
+                        [
+                            `Filter Validation Failed`,
+                            `Filter          : ${filterName}`,
+                            `Selected Filter : ${currentOption}`,
+                            `Expected Value  : ${expectedValue}`,
+                            `Actual Value    : ${invalidRecord}`
+                        ].join('\n')
+                    );
+                }
+
+                // Validate count
+                expect(
+                    filteredRecords.length,
+                    [
+                        `Filter          : ${filterName}`,
+                        `Selected Filter : ${currentOption}`,
+                        `Expected Count  : ${expectedCount}`,
+                        `Actual Count    : ${filteredRecords.length}`
+                    ].join('\n')
+                ).toBe(expectedCount);
+
+                results.push({ option: currentOption, rows: filteredRecords.length, matched: true });
+            });
         }
+
         return results;
     }
 
@@ -461,6 +534,8 @@ export class ThisPageFunctions extends PageActions {
 
     /** Close the Orders Revenue Summary dialog (X icon). */
     async closeOrdersSummaryDialog(): Promise<void> {
+        // already closed (e.g. the page was reloaded) - nothing to do
+        if (!(await this.locators.SummaryDialogTitle.isVisible().catch(() => false))) return;
         await this.clickAndWait(this.locators.SummaryDialogCloseBtn);
         await this.locators.SummaryDialogTitle.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => { });
         await this.page.waitForTimeout(500);
@@ -518,7 +593,7 @@ export class ThisPageFunctions extends PageActions {
         const btn = view === 'Monthly' ? this.locators.SummaryMonthlyBtn
             : view === 'Quarterly' ? this.locators.SummaryQuarterlyBtn
                 : this.locators.SummaryYearlyBtn;
-        // active state may be a class or aria-pressed — try both
+        // active state may be a class or aria-pressed Ã¢â‚¬â€ try both
         const cls = String(await btn.getAttribute('class').catch(() => ''));
         if (cls.includes('active') || cls.includes('e-active') || cls.includes('selected')) return true;
         return (await btn.getAttribute('aria-pressed').catch(() => '')) === 'true';
@@ -580,7 +655,7 @@ export class ThisPageFunctions extends PageActions {
             throw new Error(`Export must be .xlsx, got: ${fileName}`);
         }
 
-        // parse the workbook — opening without errors proves file integrity
+        // parse the workbook Ã¢â‚¬â€ opening without errors proves file integrity
         const workbook = XLSX.read(filePath, { type: 'file' });
         const sheet = workbook.Sheets[workbook.SheetNames[0]];
         const rows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
@@ -621,7 +696,7 @@ export class ThisPageFunctions extends PageActions {
      * PERFORMANCE: the Orders dataset is large, so this samples ONLY the
      * FIRST and LAST page (per requirement) instead of walking every page.
      * The data-match tests compare per-period TOTALS against these sampled
-     * rows — treat the comparison as a sample-based sanity check.
+     * rows Ã¢â‚¬â€ treat the comparison as a sample-based sanity check.
      */
     async collectGridOrders(): Promise<{ orderOn: string; amount: number; product: string }[]> {
         const rows: { orderOn: string; amount: number; product: string }[] = [];
@@ -660,7 +735,7 @@ export class ThisPageFunctions extends PageActions {
 
     /**
      * Aggregate collected grid orders per product tab for one period mode.
-     * view: 'Monthly' | 'Quarterly' | 'Yearly' — defines the aggregation key.
+     * view: 'Monthly' | 'Quarterly' | 'Yearly' Ã¢â‚¬â€ defines the aggregation key.
      * productMap: maps grid Product Type text -> summary tab name.
      */
     aggregateOrders(
@@ -717,5 +792,279 @@ export class ThisPageFunctions extends PageActions {
             out.push({ label, totalAmount: Number(amtText) });
         }
         return out;
+    }
+
+    // ------------------------------------------------------------------
+    // ORDERS REVENUE SUMMARY - range / multi-select / full-table helpers
+    // (used by OrderSummaryValidation.spec.ts)
+    // ------------------------------------------------------------------
+
+    /** "$ 1,234.56" / "-$12.00" / "($12.00)" / "1,050" -> number. NaN when the text has no digit. */
+    parseMoney(text: string): number {
+        const t = String(text).trim();
+        if (!/\d/.test(t)) return NaN;
+        const negative = /^\(.*\)$/.test(t) || /^[^0-9]*-/.test(t);
+        const n = Number(t.replace(/[^0-9.]/g, ''));
+        return negative ? -n : n;
+    }
+
+    /** Text typed into the dialog's Revenue Range: "January 2020 - December 2021" (Monthly) / "2020 - 2021". */
+    summaryRangeText(view: SummaryView, r: SummaryRange): string {
+        return view === 'Monthly'
+            ? `${LONG_MONTHS[r.fromMonth - 1]} ${r.fromYear} - ${LONG_MONTHS[r.toMonth - 1]} ${r.toYear}`
+            : `${r.fromYear} - ${r.toYear}`;
+    }
+
+    /** Orders-page "Ordered On" range text: first day of the first month -> last day of the last month. */
+    ordersRangeText(r: SummaryRange): string {
+        const lastDay = new Date(r.toYear, r.toMonth, 0).getDate();
+        return `${r.fromMonth}/1/${r.fromYear} - ${r.toMonth}/${lastDay}/${r.toYear}`;
+    }
+
+    /** Monthly row labels expected for a range ("2020 Jan", "2020 Feb", ...), oldest first. */
+    expectedMonthLabels(r: SummaryRange): string[] {
+        const labels: string[] = [];
+        let y = r.fromYear;
+        let m = r.fromMonth;
+        while (y < r.toYear || (y === r.toYear && m <= r.toMonth)) {
+            labels.push(`${y} ${SHORT_MONTHS[m - 1]}`);
+            m++;
+            if (m > 12) { m = 1; y++; }
+        }
+        return labels;
+    }
+
+    /** Chronological sort key of a first-column label: "2021 Jan" | "2019-Q3" | "2020". NaN when unknown. */
+    periodKey(label: string): number {
+        // "2021 Jan" / "2021 January"  or  "Jan 2021" / "January 2021"
+        const monthFirst = label.match(/^(\d{4})\s+([A-Za-z]{3})/);
+        const monthLast = label.match(/^([A-Za-z]{3})[A-Za-z]*\s+(\d{4})/);
+        const month = monthFirst ? { y: monthFirst[1], m: monthFirst[2] } : monthLast ? { y: monthLast[2], m: monthLast[1] } : null;
+        if (month) {
+            const idx = SHORT_MONTHS.findIndex(s => s.toLowerCase() === month.m.toLowerCase());
+            return idx < 0 ? NaN : Number(month.y) * 12 + idx;
+        }
+        const quarter = label.match(/^(\d{4})-Q([1-4])/i);
+        if (quarter) return Number(quarter[1]) * 4 + Number(quarter[2]) - 1;
+        const year = label.match(/^(\d{4})$/);
+        return year ? Number(year[1]) : NaN;
+    }
+
+    /** True when the values are in non-decreasing (asc) or non-increasing (desc) order. */
+    isSorted(values: (number | string)[], direction: 'asc' | 'desc'): boolean {
+        for (let i = 1; i < values.length; i++) {
+            const a = values[i - 1];
+            const b = values[i];
+            const cmp = typeof a === 'number' && typeof b === 'number'
+                ? a - b
+                : String(a).toLowerCase().localeCompare(String(b).toLowerCase());
+            if (direction === 'asc' ? cmp > 1e-9 : cmp < -1e-9) return false;
+        }
+        return true;
+    }
+
+    /** Values of one column converted to sortable keys (period key for column 0, money/number, else text). */
+    summarySortKeys(table: SummaryTable, col: number): (number | string)[] {
+        const raw = table.rows.map(r => r[col] ?? '');
+        if (col === 0) {
+            const keys = raw.map(v => this.periodKey(v));
+            if (keys.every(k => !Number.isNaN(k))) return keys;
+        }
+        const nums = raw.map(v => this.parseMoney(v));
+        return nums.every(n => !Number.isNaN(n)) ? nums : raw;
+    }
+
+    /** Wait for the dialog to finish refreshing after a range / view / dropdown / tab change. */
+    async waitSummaryIdle(): Promise<void> {
+        await this.page.waitForTimeout(1500);
+        await this.page.waitForLoadState('networkidle').catch(() => { });
+        await this.page.waitForTimeout(500);
+    }
+
+    /** Type a Revenue Range into the summary dialog and confirm the field accepted it. */
+    async setSummaryRange(view: SummaryView, range: SummaryRange): Promise<void> {
+        const text = this.summaryRangeText(view, range);
+        const input = this.locators.SummaryDialogRangeInput;
+        await input.waitFor({ state: 'visible', timeout: 10000 });
+        await input.fill(text);
+        await this.page.keyboard.press('Enter');
+        await this.waitSummaryIdle();
+
+        const actual = String(await input.inputValue().catch(() => '')).replace(/\s+/g, ' ').trim();
+        if (actual !== text) {
+            throw new Error(
+                `Revenue Range was not applied. Typed "${text}" but the field shows "${actual}". ` +
+                `Adjust setSummaryRange() / SummaryDialogRangeInput for the live range picker.`
+            );
+        }
+    }
+
+    private async isItemChecked(item: Locator): Promise<boolean> {
+        if ((await item.getAttribute('aria-selected').catch(() => null)) === 'true') return true;
+        if (await item.locator('.e-check, input:checked').count() > 0) return true;
+        const cls = String((await item.getAttribute('class').catch(() => '')) ?? '');
+        return /selected|e-active|Mui-selected/i.test(cls);
+    }
+
+    private async isControlEnabled(control: Locator): Promise<boolean> {
+        if (!(await control.isEnabled().catch(() => false))) return false;
+        if ((await control.getAttribute('aria-disabled').catch(() => null)) === 'true') return false;
+        const cls = String((await control.getAttribute('class').catch(() => '')) ?? '');
+        return !/disabled|e-disable|Mui-disabled/i.test(cls);
+    }
+
+    /**
+     * Set a checkbox multi-select of the dialog (Purchase Type / Quarter / Month) to EXACTLY the given
+     * options. Names are matched by "contains" (e.g. 'Q1' matches "Quarter 1 (Q1)"). Pass [] to clear it,
+     * or ['Select All'] to tick everything.
+     */
+    async setSummaryMultiSelect(select: Locator, names: string[]): Promise<void> {
+        await this.clickAndWait(select);
+        const items = this.locators.SummaryDropdownItems;
+        await items.first().waitFor({ state: 'visible', timeout: 10000 });
+
+        // Clear whatever is selected: "Select All" toggles every item.
+        const selectAll = items.filter({ hasText: 'Select All' }).first();
+        if (await selectAll.count()) {
+            if (!(await this.isItemChecked(selectAll))) await selectAll.click();
+            await selectAll.click();
+        }
+
+        if (names.includes('Select All')) {
+            await selectAll.click();
+        } else {
+            for (const name of names) {
+                const item = items.filter({ hasText: name }).first();
+                await item.scrollIntoViewIfNeeded();
+                if (!(await this.isItemChecked(item))) await item.click();
+            }
+        }
+
+        // close the popup by clicking the dialog title (Escape would close the whole dialog)
+        await this.locators.SummaryDialogTitle.click();
+        await this.waitSummaryIdle();
+    }
+
+    /** Option texts of a checkbox multi-select of the dialog ("Select All", "Primary", "Quarter 1 (Q1)" ...). */
+    async getSummaryMultiSelectOptions(select: Locator): Promise<string[]> {
+        await this.clickAndWait(select);
+        const items = this.locators.SummaryDropdownItems;
+        await items.first().waitFor({ state: 'visible', timeout: 10000 });
+        const texts = (await items.allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()).filter(t => t.length > 0);
+        await this.locators.SummaryDialogTitle.click();
+        await this.page.waitForTimeout(500);
+        return texts;
+    }
+
+    /** Read one amount card of the dialog ("Total Amount", "Net Amount", ...). */
+    async readSummaryCard(label: string): Promise<number> {
+        const labelEl = this.locators.SummaryDialog.getByText(label, { exact: true }).first();
+        const text = String(await labelEl.locator('xpath=ancestor::*[contains(., "$")][1]').innerText());
+        const money = text.replace(label, '').match(/-?\(?\s*-?\$\s*-?[\d,]+(\.\d+)?\)?/);
+        return money ? this.parseMoney(money[0]) : NaN;
+    }
+
+    /** All 7 amount cards of the dialog. */
+    async getSummaryCards(): Promise<SummaryCards> {
+        return {
+            total: await this.readSummaryCard('Total Amount'),
+            net: await this.readSummaryCard('Net Amount'),
+            received: await this.readSummaryCard('Received Payment'),
+            negative: await this.readSummaryCard('Negative Amount'),
+            cancelled: await this.readSummaryCard('Cancelled Amount'),
+            returned: await this.readSummaryCard('Returned Amount'),
+            failure: await this.readSummaryCard('Failure Amount'),
+        };
+    }
+
+    /** Read the WHOLE summary table (every page): headers + data rows, one browser round-trip per page. */
+    async readSummaryTable(): Promise<SummaryTable> {
+        const l = this.locators;
+
+        if (await l.SummaryPaginationFirst.isVisible().catch(() => false) && await this.isControlEnabled(l.SummaryPaginationFirst)) {
+            await l.SummaryPaginationFirst.click();
+            await this.waitSummaryIdle();
+        }
+
+        let headers: string[] = [];
+        const rows: string[][] = [];
+        let totalItems: number | null = null;
+
+        for (let guard = 0; guard < 60; guard++) {
+            const snap = await l.SummaryDialog.evaluate((root) => {
+                const clean = (s: string | null) => (s ?? '').replace(/\s+/g, ' ').trim();
+                const ths = Array.from(root.querySelectorAll('th')).map(th => clean(th.textContent));
+                const trs = Array.from(root.querySelectorAll('tbody tr')).map(tr =>
+                    Array.from(tr.querySelectorAll('td')).map(td => clean(td.textContent)));
+                const m = clean(root.textContent).match(/\((\d+)\s+items?\)/i);
+                return { ths, trs, items: m ? Number(m[1]) : null };
+            });
+
+            if (headers.length === 0) headers = snap.ths;
+            if (snap.items !== null) totalItems = snap.items;
+            // a one-cell row is the "No records" placeholder, not data
+            rows.push(...snap.trs.filter(r => r.length > 1));
+
+            const next = l.SummaryPaginationNext;
+            const hasMore = (totalItems === null || rows.length < totalItems)
+                && await next.isVisible().catch(() => false)
+                && await this.isControlEnabled(next);
+            if (!hasMore) break;
+
+            await next.click();
+            await this.waitSummaryIdle();
+        }
+
+        return { headers, rows, totalItems };
+    }
+
+    /** Index of a column by header text ("Total Orders", "C/R/F Amount" ...). Throws when it does not exist. */
+    summaryColumnIndex(table: SummaryTable, name: string): number {
+        const idx = table.headers.findIndex(h => h.toLowerCase().startsWith(name.toLowerCase()));
+        if (idx < 0) throw new Error(`Summary table has no "${name}" column. Headers found: ${table.headers.join(' | ')}`);
+        return idx;
+    }
+
+    /** Numeric values of one column. */
+    summaryMoneyColumn(table: SummaryTable, name: string): number[] {
+        const idx = this.summaryColumnIndex(table, name);
+        return table.rows.map(r => this.parseMoney(r[idx] ?? ''));
+    }
+
+    /** Sum of one numeric column. */
+    sumSummaryColumn(table: SummaryTable, name: string): number {
+        return this.summaryMoneyColumn(table, name).reduce((a, b) => a + (Number.isNaN(b) ? 0 : b), 0);
+    }
+
+    /** { first-column label -> { orders, amount } } for the whole table. */
+    summaryByPeriod(table: SummaryTable): Map<string, { orders: number; amount: number }> {
+        const oi = this.summaryColumnIndex(table, 'Total Orders');
+        const ai = this.summaryColumnIndex(table, 'Total Amount');
+        const map = new Map<string, { orders: number; amount: number }>();
+        for (const r of table.rows) {
+            map.set(r[0], { orders: this.parseMoney(r[oi] ?? ''), amount: this.parseMoney(r[ai] ?? '') });
+        }
+        return map;
+    }
+
+    // ------------------------------------------------------------------
+    // ORDERS PAGE side of the Revenue Range / Purchase Type comparison
+    // ------------------------------------------------------------------
+
+    /** Total records of the Orders grid ("1 - 50 of N"); 0 when the grid shows no records. */
+    async getGridTotalRecords(): Promise<number> {
+        if (await this.locators.isNoRecord.isVisible().catch(() => false)) return 0;
+        const text = String(await this.page.locator('#record-total').first().innerText().catch(() => '0'));
+        const n = Number(text.replace(/[^0-9]/g, ''));
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    /** Apply an "Ordered On" range (first day of the first month -> last day of the last month) on the Orders page. */
+    async applyOrdersPageRange(range: SummaryRange): Promise<void> {
+        await this.openFiltersDialog();
+        await this.filter.SelectRange.fill(this.ordersRangeText(range));
+        await this.page.keyboard.press('Enter');
+        await this.applyFiltersDialog();
+        await this.waitForProcessing();
     }
 }
