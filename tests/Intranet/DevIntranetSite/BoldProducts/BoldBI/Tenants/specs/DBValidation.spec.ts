@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { defaultBrowser} from '../helpers/GlobalSetup';
 import { site} from '../Utils/weblink';
 import {BoldTenantDb} from '../../../../../../../IntraBase/DevIntraBase/BoldProducts/BoldBI/Tenants/DBFuntions'
+import {DbConnectionManager} from '../../../../../../../IntraBase/Connection/DbConnectionManager';
 
 
 let setup: Awaited<ReturnType<typeof defaultBrowser>>;
@@ -59,6 +60,7 @@ test.afterEach(async () => {
 
 
 test.afterAll(async () => {
+    await DbConnectionManager.closeAllConnections();
     await setup.page.close();
     await setup.browser.close();
 });

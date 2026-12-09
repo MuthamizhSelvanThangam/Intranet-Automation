@@ -2,7 +2,8 @@
 import { test, expect } from '@playwright/test';
 import { defaultBrowser} from '../helpers/GlobalSetup';
 import { site} from '../Utils/weblink';
-import {BoldTenantDb} from '../../../../../../../IntraBase/DevIntraBase/BoldProducts/BoldBI/Tenants/DBFuntions'
+import {BoldTenantDb} from '../../../../../../../IntraBase/DevIntraBase/BoldProducts/BoldBI/Tenants/DBFuntions';
+import {DbConnectionManager} from '../../../../../../../IntraBase/Connection/DbConnectionManager';
 
 
 let setup: Awaited<ReturnType<typeof defaultBrowser>>;
@@ -59,6 +60,7 @@ test.afterEach(async () => {
 
 
 test.afterAll(async () => {
+    await DbConnectionManager.closeAllConnections();
     await setup.page.close();
     await setup.browser.close();
 });
@@ -66,36 +68,6 @@ test.afterAll(async () => {
 
 
 
-/**
- * Walk ALL pages and collect the href of every Customer Name link (column 1).
- * Same walking pattern SiteDataInArray uses, so indexes stay aligned.
- */
-async function collectCustomerLinks(customerLinks: string[]) {
-
-    let TotalNoOfItem = Number(await setup.page.locator('#record-total').innerText());
-    let Index = 0;
-
-    while (TotalNoOfItem > 0) {
-
-        const noOfCells = await setup.page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[1]').count();
-
-        for (let n = 0; n < noOfCells; n++) {
-            customerLinks[Index] = String(
-                await setup.page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[1]/a').nth(n).getAttribute('href')
-            );
-            Index++;
-        }
-
-        await setup.page.locator('//*[@id="gridcollection"]/div[6]/div[3]/div[6]').click();
-        await setup.page.waitForTimeout(5000);
-
-        TotalNoOfItem = TotalNoOfItem - 50;
-    }
-
-    // back to the first page for the caller
-    await setup.page.locator('//*[@id="gridcollection"]/div[6]/div[3]/div[6]').click();
-    await setup.page.waitForTimeout(5000);
-}
 
 
 
