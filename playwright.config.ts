@@ -27,12 +27,15 @@ export default defineConfig({
 
     video: 'retain-on-failure',
 
-    screenshot: 'off'
+    screenshot: 'only-on-failure'
   },
+
+  // Validates the authenticated Intranet session when EDGE_CDP_URL is set.
+  globalSetup: './globalSetup.ts',
 
   fullyParallel: true,
 
-  workers: 4,
+  workers: 1,
 
   timeout: 10000000,
 
@@ -56,7 +59,7 @@ export default defineConfig({
     ['html', { outputFolder: 'Reports/GeneratedReports/JsonReport/html', open: 'never' }],
     ['json', {outputFile: 'Reports/GeneratedReports/JsonReport/report.json'}],
     // [path.resolve(ROOT, 'Reports', 'ExcelReportGenerator', 'ExcelReporter.ts')],
-    [path.resolve(ROOT, 'Reports', 'MasterReportGenerator', 'MasterReporter.ts')]
+    // [path.resolve(ROOT, 'Reports', 'MasterReportGenerator', 'MasterReporter.ts')]
   ],
 
 

@@ -195,6 +195,49 @@ npx playwright test --project=chromium --reporter=list
 
 ---
 
+
+## Local Edge over CDP (Azure DevOps self-hosted)
+
+CDP mode connects Playwright to an already-running local Microsoft Edge instead of
+launching a new browser. It reuses the authenticated Microsoft SSO session in the
+existing automation profile.
+
+### Environment variables
+
+- `EDGE_CDP_URL` — enables CDP mode. Default endpoint: `http://127.0.0.1:9222`.
+- `INTRANET_URL` — Intranet home URL to validate. Defaults to the Dev site.
+
+### Manual setup
+
+1. Close other Edge automation instances using this profile.
+2. Start Edge with remote debugging and the existing automation profile:
+
+   ```bash
+   npm run edge:cdp
+   ```
+
+   Or start it manually:
+
+   ```bat
+   start msedge --remote-debugging-port=9222 --user-data-dir="%CD%\Downloads\TemporaryDownloads\BrowserProfile" --no-first-run
+   ```
+
+3. Complete Microsoft SSO and Authenticator in that window if prompted.
+4. Verify the endpoint: `http://127.0.0.1:9222/json/version`.
+5. Run:
+
+   ```bash
+   npm run test:edge-cdp -- "tests/Intranet/.../.*\\.spec\.ts" --reporter=list
+   ```
+
+The tests never close the main Edge browser. Existing specs call
+`setup.browser.close()`; in CDP mode this is a no-op. The local persistent
+profile mode remains the default when `EDGE_CDP_URL` is not set.
+
+If SSO has expired or Conditional Access requires fresh MFA, global setup fails
+with a reauthentication message. Complete SSO manually in the Edge window and
+rerun. No credentials or tokens are stored in source.
+
 ## Report Generation Process
 
 Both reporters are registered in `playwright.config.ts` and run automatically

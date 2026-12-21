@@ -61,4 +61,16 @@ export class ThisPageFilter {
         //  filters are applied ONLY via this button.)
         this.applyBtn = page.locator('.apply-button').nth(0)
     }
+
+async setCustomRange( x : string)
+    {
+        await this.page.locator('#moreFilters').nth(0).click();
+        await this.page.getByPlaceholder('Select a range').nth(0).fill(x);
+        await this.page.keyboard.press('Enter');
+        await this.page.locator('.apply-button').nth(0).click();
+        // await this.page.waitForTimeout(200);
+        // await this.page.locator('.e-dlg-closeicon-btn').nth(0).click();
+        await this.page.waitForTimeout(2000);
+    }
+    
 }

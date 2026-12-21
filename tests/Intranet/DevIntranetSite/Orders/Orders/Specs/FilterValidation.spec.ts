@@ -264,13 +264,13 @@ test('TC_Verify_PurchaseType_Dropdown_Filter', async ({ }) => {
 
 test('TC_Verify_SummaryCards_NetAmount_Formula', async ({ }) => {
 
-    const total = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.TotalPositiveOrdersCard);
-    const net = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.NetAmountCard);
-    const paymentReceived = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.PaymentReceivedCard);
-    const negative = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.NegativeAmountCard);
-    const cancelled = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CancelledAmountCard);
-    const returned = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.ReturnedAmountCard);
-    const failure = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.FailureAmountCard);
+    const total = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CardTotalPositiveAmount);
+    const net = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CardNNetAmount_Revenue);
+    const paymentReceived = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CardPaymentReceived);
+    const negative = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CardNegativeAmount);
+    const cancelled = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CardCancelledAmount);
+    const returned = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CardReturnedAmount);
+    const failure = await setup.thisPageFunctions.getSummaryCardValue(setup.thisPageLocators.CardFailureAmount);
 
     console.log(`Total: ${total} | Net: ${net} | PaymentReceived: ${paymentReceived} | Neg: ${negative} | Canc: ${cancelled} | Ret: ${returned} | Fail: ${failure}`);
 
@@ -284,13 +284,13 @@ test('TC_Verify_SummaryCards_NetAmount_Formula', async ({ }) => {
 test('TC_Verify_SummaryCards_All_Seven_Displayed', async ({ }) => {
 
     const cards: [string, Locator][] = [
-        ['Total Positive Orders', setup.thisPageLocators.TotalPositiveOrdersCard],
-        ['Net Amount/Revenue', setup.thisPageLocators.NetAmountCard],
-        ['Payment Received', setup.thisPageLocators.PaymentReceivedCard],
-        ['Negative Amount', setup.thisPageLocators.NegativeAmountCard],
-        ['Cancelled Amount', setup.thisPageLocators.CancelledAmountCard],
-        ['Returned Amount', setup.thisPageLocators.ReturnedAmountCard],
-        ['Failure Amount', setup.thisPageLocators.FailureAmountCard],
+        ['Total Positive Orders', setup.thisPageLocators.CardTotalPositiveAmount],
+        ['Net Amount/Revenue', setup.thisPageLocators.CardNNetAmount_Revenue],
+        ['Payment Received', setup.thisPageLocators.CardPaymentReceived],
+        ['Negative Amount', setup.thisPageLocators.CardNegativeAmount],
+        ['Cancelled Amount', setup.thisPageLocators.CardCancelledAmount],
+        ['Returned Amount', setup.thisPageLocators.CardReturnedAmount],
+        ['Failure Amount', setup.thisPageLocators.CardFailureAmount],
     ];
 
     for (const [name, card] of cards) {

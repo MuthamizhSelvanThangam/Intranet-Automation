@@ -15,7 +15,10 @@
     "report:master": "npx tsx Reports/MasterReportGenerator/RegenerateMaster.ts",
     "report:master:open": "start Reports/GeneratedReports/Master/index.html",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:list": "playwright test --list --config=playwright.config.ts --project=Edge"
+    "test:list": "playwright test --list --config=playwright.config.ts --project=Edge",
+    "test:edge-cdp": "cross-env EDGE_CDP_URL=http://127.0.0.1:9222 playwright test --config=playwright.config.ts --project=Edge --workers=1",
+    "test:edge-cdp:ui": "cross-env EDGE_CDP_URL=http://127.0.0.1:9222 playwright test --config=playwright.config.ts --project=Edge --workers=1 --ui",
+    "edge:cdp": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-edge-cdp.ps1"
   },
   "keywords": [],
   "author": "",

@@ -5,41 +5,50 @@ import { CommonPaginationLocators } from './CommonLocators/paginationLocators';
 import { CommonFilterLocators } from './CommonLocators/filterLocators';
 import { CommonFunctions } from './CommonFunctions/commonFunctions';
 import { CommonPaginationFunctions } from './CommonFunctions/paginationFunctions';
+import {
+  connectedContext,
+  connectToEdge,
+  isCdpMode,
+  sharedCdpContext,
+} from './EdgeSession';
 
 /**
  * PageFactory.ts
  * ----------------------------------------------------------------------------
- * The ONE place that does the setup work every page needs. Before this file
- * existed, the same lines were copy-pasted into every page's
- * `helpers/GlobalSetup.ts`.
+ * The ONE place that does the setup work every page needs.
  *
- * What it does (same order the old copies used):
- *   1. Opens Edge with the local persistent profile (no login needed)
- *   2. Opens a new page
- *   3. Applies the 15-minute test timeout
- *   4. Creates the shared Common objects every page uses
+ * Browser modes:
+ *   default — existing local Edge persistent profile.
+ *   CDP     — set EDGE_CDP_URL; connects to the already-authenticated Edge
+ *             (default endpoint http://127.0.0.1:9222) and reuses its tab.
+ *             The main Edge is never closed.
  *
- * What it does NOT do: build anything page-specific. Each page's
- * `GlobalSetup.ts` still creates its own filter / locators / functions
- * classes and returns its own set of names, so specs keep working unchanged.
- *
- * Usage inside a page's helpers/GlobalSetup.ts:
- *
- *   export async function defaultBrowser() {
- *     const { browser, page, Testtime, gridLocators, paginationLocators,
- *             paginationFunctions, filterLocators, functions } = await createCommonPage();
- *     const thisPageLocators = new ThisPageLocators(page);
- *     ...
- *     return { browser, page, Testtime, ... };   // keep this page's own names
- *   }
+ * Existing tests keep using `browser`, `page`, and the same page objects.
  */
-export async function createCommonPage() {
 
-  const browser = await chromium.launchPersistentContext(
-    path.resolve('Downloads', 'TemporaryDownloads', 'BrowserProfile'),
-    { headless: false, channel: 'msedge', ignoreHTTPSErrors: true },
-  );
-  const page = await browser.newPage();
+const browserOptions = { channel: 'msedge' as const, ignoreHTTPSErrors: true };
+
+export async function createCommonPage() {
+  let browser;
+  let page;
+
+  if (isCdpMode()) {
+    const cdpBrowser = await connectToEdge();
+    const context = connectedContext(cdpBrowser);
+
+    // Use a dedicated test tab in the authenticated Edge context. Do not
+    // reuse or navigate the user's current tab; globalSetup validates SSO.
+    page = await context.newPage();
+    browser = sharedCdpContext(context);
+  } else {
+    const context = await chromium.launchPersistentContext(
+      path.resolve('Downloads', 'TemporaryDownloads', 'BrowserProfile'),
+      { ...browserOptions, headless: false },
+    );
+    browser = context;
+    page = await context.newPage();
+  }
+
   const Testtime = test.setTimeout(900000);
 
   const gridLocators = new GridLocators(page);

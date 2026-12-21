@@ -30,13 +30,13 @@ export class ThisPageLocators {
     readonly isNoRecord: Locator;
 
     // Summary cards (top row)
-    readonly TotalPositiveOrdersCard: Locator;
-    readonly NetAmountCard: Locator;
-    readonly PaymentReceivedCard: Locator;
-    readonly NegativeAmountCard: Locator;
-    readonly CancelledAmountCard: Locator;
-    readonly ReturnedAmountCard: Locator;
-    readonly FailureAmountCard: Locator;
+    // readonly TotalPositiveOrdersCard: Locator;
+    // readonly NetAmountCard: Locator;
+    // readonly PaymentReceivedCard: Locator;
+    // readonly NegativeAmountCard: Locator;
+    // readonly CancelledAmountCard: Locator;
+    // readonly ReturnedAmountCard: Locator;
+    // readonly FailureAmountCard: Locator;
 
     // Link columns
     readonly OrderIDColumnLink: Locator;
@@ -59,13 +59,25 @@ export class ThisPageLocators {
     readonly SummaryPurchaseTypeDropdown: Locator;  // "Primary" dropdown
     readonly SummaryQuarterDropdown: Locator;       // visible only in Quarterly view
     readonly SummaryMonthDropdown: Locator;         // visible only in Yearly view
-    readonly SummaryCardTotalAmount: Locator;       // dialog cards (7)
-    readonly SummaryCardNetAmount: Locator;
-    readonly SummaryCardReceivedPayment: Locator;
+
+
+    readonly CardTotalPositiveAmount: Locator;       // dialog cards (7)
+    readonly CardNNetAmount_Revenue: Locator;
+    readonly CardPaymentReceived: Locator;
+    readonly CardNegativeAmount: Locator;
+    readonly CardCancelledAmount: Locator;
+    readonly CardReturnedAmount: Locator;
+    readonly CardFailureAmount: Locator;
+
+
+    readonly SummaryCardTotalPositiveAmount: Locator;       // dialog cards (7)
+    readonly SummaryCardNNetAmount_Revenue: Locator;
+    readonly SummaryCardPaymentReceived: Locator;
     readonly SummaryCardNegativeAmount: Locator;
     readonly SummaryCardCancelledAmount: Locator;
     readonly SummaryCardReturnedAmount: Locator;
     readonly SummaryCardFailureAmount: Locator;
+    
     readonly SummaryProductTabs: Locator;           // All | Syncfusion | Bold BI | Bold Reports | Bold Sign | Bold Desk | Code Studio
     readonly SummaryExcelExportBtn: Locator;        // Excel Export inside the dialog
     readonly SummaryTableHeaders: Locator;          // Month | Total Orders | Total Amount | ... (mode-dependent)
@@ -113,13 +125,13 @@ export class ThisPageLocators {
         this.isNoRecord = page.locator('.e-emptyrow').nth(0)
 
         // ---- Summary cards â€” TODO verify selectors on live DOM ----
-        this.TotalPositiveOrdersCard = page.locator('.summary-card').nth(0)
-        this.NetAmountCard = page.locator('.summary-card').nth(1)
-        this.PaymentReceivedCard = page.locator('.summary-card').nth(2)
-        this.NegativeAmountCard = page.locator('.summary-card').nth(3)
-        this.CancelledAmountCard = page.locator('.summary-card').nth(4)
-        this.ReturnedAmountCard = page.locator('.summary-card').nth(5)
-        this.FailureAmountCard = page.locator('.summary-card').nth(6)
+        // this.TotalPositiveOrdersCard = page.locator('.summary-card').nth(0)
+        // this.NetAmountCard = page.locator('.summary-card').nth(1)
+        // this.PaymentReceivedCard = page.locator('.summary-card').nth(2)
+        // this.NegativeAmountCard = page.locator('.summary-card').nth(3)
+        // this.CancelledAmountCard = page.locator('.summary-card').nth(4)
+        // this.ReturnedAmountCard = page.locator('.summary-card').nth(5)
+        // this.FailureAmountCard = page.locator('.summary-card').nth(6)
 
         // ---- Link columns (BoldBI btn&more style) â€” TODO verify ----
         this.OrderIDColumnLink = page.locator('//*[@id="gridcollection_content_table"]/tbody/tr/td[1]/a')
@@ -152,13 +164,22 @@ export class ThisPageLocators {
         this.SummaryMonthDropdown = page.locator('//*[@id="monthContainer"]/div').nth(0);
 
         // Dialog summary cards (7) â€” TODO verify: cards inside the dialog
-        this.SummaryCardTotalAmount = page.getByText('Total Amount', { exact: true }).nth(0)
-        this.SummaryCardNetAmount = page.getByText('Net Amount', { exact: true }).nth(0)
-        this.SummaryCardReceivedPayment = page.getByText('Received Payment', { exact: true }).nth(0)
-        this.SummaryCardNegativeAmount = page.getByText('Negative Amount', { exact: true }).nth(0)
-        this.SummaryCardCancelledAmount = page.getByText('Cancelled Amount', { exact: true }).nth(0)
-        this.SummaryCardReturnedAmount = page.getByText('Returned Amount', { exact: true }).nth(0)
-        this.SummaryCardFailureAmount = page.getByText('Failure Amount', { exact: true }).nth(0)
+        this.CardTotalPositiveAmount = page.locator('#card-append-1').nth(0)
+        this.CardNNetAmount_Revenue = page.locator('#card-append-2').nth(0)
+        this.CardPaymentReceived = page.locator('#card-append-3').nth(0)
+        this.CardNegativeAmount= page.locator('#card-append-4').nth(0)
+        this.CardCancelledAmount = page.locator('#card-append-5').nth(0)
+        this.CardReturnedAmount = page.locator('#card-append-6').nth(0)
+        this.CardFailureAmount = page.locator('#card-append-7').nth(0)
+
+
+        this.SummaryCardTotalPositiveAmount = page.locator('#summary-revenue-value').nth(0);
+        this.SummaryCardNNetAmount_Revenue = page.locator('#summary-netAmount-value').nth(0);
+        this.SummaryCardPaymentReceived = page.locator('#summary-receivedpayment-value').nth(0);
+        this.SummaryCardNegativeAmount= page.locator('#summary-negativeAmount-value').nth(0);
+        this.SummaryCardCancelledAmount = page.locator('#summary-cancelledAmount-value').nth(0);
+        this.SummaryCardReturnedAmount = page.locator('#summary-returnedAmount-value').nth(0);
+        this.SummaryCardFailureAmount = page.locator('#summary-failureAmount-value').nth(0);
 
         // Product tabs inside the dialog (All | Syncfusion | Bold BI | ...)
         this.SummaryProductTabs = page.locator('.e-dlg-content button, .e-dlg-content .tab-button')

@@ -1,0 +1,52 @@
+# Azure DevOps self-hosted Windows agent pipeline.
+# No repository checkout configuration: use the agent's existing checkout.
+#
+# The agent must run interactively in the SAME Windows session as the
+# authenticated Edge automation profile, with Edge already listening on CDP.
+# See README.md → "Local Edge over CDP (Azure DevOps self-hosted)".
+
+trigger: none
+pr: none
+
+pool:
+  name: 'Default' # TODO: replace with your self-hosted Windows pool name
+  demands:
+    - Agent.OS -equals Windows_NT
+
+variables:
+  INTRANET_URL: 'https://dev-intranetweb.syncfusion.com'
+  EDGE_CDP_URL: 'http://127.0.0.1:9222'
+
+steps:
+  - task: NodeTool@0
+    displayName: 'Use Node.js 20.x'
+    inputs:
+      versionSpec: '20.x'
+
+  - script: npm ci
+    displayName: 'Install dependencies'
+
+  - powershell: |
+      $ErrorActionPreference = 'Stop'
+      try {
+        $version = Invoke-RestMethod -Uri "$(EDGE_CDP_URL)/json/version" -TimeoutSec 5
+        Write-Host "Connected to Edge CDP: $($version.Browser)"
+      } catch {
+        Write-Error "Edge CDP is not reachable at $(EDGE_CDP_URL). Start Edge with --remote-debugging-port=9222 using the authenticated automation profile."
+        exit 1
+      }
+    displayName: 'Validate local Edge CDP connection'
+
+  - script: npx playwright test --config=playwright.config.ts --project=Edge --workers=1
+    displayName: 'Run Playwright tests'
+    env:
+      INTRANET_URL: $(INTRANET_URL)
+      EDGE_CDP_URL: $(EDGE_CDP_URL)
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Playwright HTML report'
+    condition: always()
+    inputs:
+      targetPath: 'Reports/GeneratedReports/JsonReport/html'
+      artifact: 'playwright-html-report'
+      publishLocation: 'pipeline'

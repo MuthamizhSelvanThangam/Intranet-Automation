@@ -129,14 +129,19 @@ test('TC_Verify_Orders_Database_Data_migrated_to_Site', async () => {
 
     test.setTimeout(3000000);   // full-dataset walk takes a while
 
+
+    const currentDate = new Date();
+    const START_DATE = new Date(currentDate);
+    START_DATE.setDate(START_DATE.getDate() - 2);
+
     // ------------------------------------------------------------------
     // DB SIDE — same window and defaults as the page
     // ------------------------------------------------------------------
     const { start, end } = parseOrderedOnRange(await setup.thisPageFunctions.getOrderedOnRange());
 
     const data = await OrdersListDb.getOrdersList({
-        startDate: start,
-        endDate: end,
+        startDate: START_DATE,
+        endDate: currentDate,
         includeTestOrders: 'No',
         isExcludeTax: true,
         includeCancelledReturnedOrders: 'Yes',

@@ -27,7 +27,8 @@
     "TestData/**/*.ts",
     "API/**/*.ts",
     "Reports/**/*.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "globalSetup.ts"
   ],
   "exclude": ["node_modules", "Archive", "Downloads", "Reports/GeneratedReports"]
 }
